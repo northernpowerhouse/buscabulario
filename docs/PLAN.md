@@ -1,7 +1,7 @@
 # Buscabulario: plan
 
 Working title in the original brief: "Lookup Deck". Renamed **Buscabulario** (*buscar* + *vocabulario*) on 2027-01-01.
-Repository: `northernpowerhouse/buscabulario` (public, not yet created).
+Repository: `northernpowerhouse/buscabulario` (public). Live at https://northernpowerhouse.github.io/buscabulario/.
 Project folder: `/home/joe/projects/dev/buscabulario`.
 
 This document records **how** the app is being built: the agreed methods, decisions and current status. **What** it's for and what it must do is in [BRIEF.md](BRIEF.md). If the two conflict, the brief sets the goals and this plan records how they're met.
@@ -124,7 +124,7 @@ Built for sync and export later: records have random UUIDs, `createdAt`/`updated
 
 Each stage ends with plain-language test steps for the owner and a deploy to GitHub Pages.
 
-### Stage 1: Lookup *(built locally, not yet published)*
+### Stage 1: Lookup *(live; waiting for the owner's WordReference check)*
 - Data pipeline: fetch, Wiktionary build, Tatoeba build, monthly Action.
 - The three-tab layout (Words and Study are placeholders), search box, direction switch.
 - Accent-insensitive search, base-form search, results with word type, gender, regional labels (Spain shown clearly), examples, attribution.
@@ -157,7 +157,7 @@ Each stage ends with plain-language test steps for the owner and a deploy to Git
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-01, stage 1 built locally, not yet published)
+## 10. Status (2027-01-01, stage 1 live, waiting for the owner's WordReference check)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -169,15 +169,19 @@ Done:
 - GitHub Actions workflow `.github/workflows/deploy.yml`: on push to `main`, monthly and on demand, it builds the data (cached per month and per build-script hash), type checks, tests, builds and deploys to Pages. README and MIT `LICENSE` written. Local git repository initialised.
 - `npm audit`: 4 moderate warnings, all in build-time tooling (glob/minimatch under vite-plugin-pwa → workbox-build). `npm audit --omit=dev` finds 0. The offered fix downgrades vite-plugin-pwa to 1.1.0, so it's left alone until upstream updates.
 
+- Published 2027-01-01: repository created, Pages enabled (source: GitHub Actions). The first Actions run, including the data download and build, took 5 min 19 s and succeeded.
+- Test APK (not part of v1; built outside the repo in `projects/dev/buscabulario-apk/`): Capacitor 9.2.1 wrapping the same build with the dictionary bundled, debug-signed, Android 8+, no native code. Uploaded as the pre-release `stage1-test-1`. On an Android 16 emulator (WebView 133) all stage 1 words, the Spain label, lookup in airplane mode, keeping the interface language after a restart and the WordReference button leaving the app all pass, with no page errors.
+- Found during that test: the WebView writes `localStorage` to disk lazily, so a setting changed just before the app is killed can be lost. Stage 2 keeps words in IndexedDB, which commits each transaction, and its tests should kill the app right after a save.
+
 Next:
-1. With the owner's OK: create `northernpowerhouse/buscabulario` (public), push, enable Pages (source: GitHub Actions), and check the first Actions run (the data download is about 4.5 GB).
-2. Owner runs the stage 1 tests on the live site (§9), including the WordReference links.
-3. Stage 2: saving.
+1. Owner taps "Open in WordReference" in both directions (the link formats in §1 are still unchecked). Then stage 1 is done.
+2. Stage 2: saving.
 
 ## 11. Open items
 - WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.
 - Merriam-Webster: deferred. It would need written permission for storage, offline use and use alongside paid lessons.
-- The WordReference link format hasn't been checked (see §1 above).
+- The WordReference link format hasn't been checked (see §1 above). Owner to confirm on a real device.
+- The test APK's minimum is Android 8, but the app's JavaScript needs a recent WebView. Fine on phones that get Play Store updates; if an APK is ever offered, raise the minimum or set a Vite build target.
 - Confirm the exact Wiktionary licence wording before the first public release.
 - Custom domain: not requested. Using the default `github.io` address.
 - Form labels ("plural of ~") are English only. Translating the most common templates for the Spanish interface belongs in stage 5.
