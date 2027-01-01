@@ -31,7 +31,7 @@ This document records **how** the app is being built: the agreed methods, decisi
 
 ### WordReference
 - The site refused every automated request (HTTP 418), including its terms page. Nothing is fetched from it, now or ever.
-- Link formats used for the button: `https://www.wordreference.com/esen/<word>` (Spanish→English) and `https://www.wordreference.com/enes/<word>` (English→Spanish). **These come from memory and haven't been checked.** The owner will confirm them by tapping the button in stage 1.
+- Link formats used for the button: `https://www.wordreference.com/esen/<word>` (Spanish→English) and `https://www.wordreference.com/enes/<word>` (English→Spanish). Confirmed by the owner on 2027-01-01. On a phone with the WordReference app installed, the links open in the app.
 
 ## 2. Data findings (tested on this machine, 2027-01-01)
 
@@ -124,7 +124,7 @@ Built for sync and export later: records have random UUIDs, `createdAt`/`updated
 
 Each stage ends with plain-language test steps for the owner and a deploy to GitHub Pages.
 
-### Stage 1: Lookup *(live; waiting for the owner's WordReference check)*
+### Stage 1: Lookup *(complete 2027-01-01)*
 - Data pipeline: fetch, Wiktionary build, Tatoeba build, monthly Action.
 - The three-tab layout (Words and Study are placeholders), search box, direction switch.
 - Accent-insensitive search, base-form search, results with word type, gender, regional labels (Spain shown clearly), examples, attribution.
@@ -157,7 +157,7 @@ Each stage ends with plain-language test steps for the owner and a deploy to Git
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-01, stage 1 live, waiting for the owner's WordReference check)
+## 10. Status (2027-01-01, stage 1 complete)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -173,14 +173,14 @@ Done:
 - Test APK (not part of v1; built outside the repo in `projects/dev/buscabulario-apk/`): Capacitor 9.2.1 wrapping the same build with the dictionary bundled, debug-signed, Android 8+, no native code. Uploaded as the pre-release `stage1-test-1`. On an Android 16 emulator (WebView 133) all stage 1 words, the Spain label, lookup in airplane mode, keeping the interface language after a restart and the WordReference button leaving the app all pass, with no page errors.
 - Found during that test: the WebView writes `localStorage` to disk lazily, so a setting changed just before the app is killed can be lost. Stage 2 keeps words in IndexedDB, which commits each transaction, and its tests should kill the app right after a save.
 
+- Owner confirmed the WordReference button in both directions on a phone (2027-01-01). It opens the WordReference app when installed. **Stage 1 complete.**
+
 Next:
-1. Owner taps "Open in WordReference" in both directions (the link formats in §1 are still unchecked). Then stage 1 is done.
-2. Stage 2: saving.
+1. Stage 2: saving.
 
 ## 11. Open items
 - WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.
 - Merriam-Webster: deferred. It would need written permission for storage, offline use and use alongside paid lessons.
-- The WordReference link format hasn't been checked (see §1 above). Owner to confirm on a real device.
 - The test APK's minimum is Android 8, but the app's JavaScript needs a recent WebView. Fine on phones that get Play Store updates; if an APK is ever offered, raise the minimum or set a Vite build target.
 - Confirm the exact Wiktionary licence wording before the first public release.
 - Custom domain: not requested. Using the default `github.io` address.
