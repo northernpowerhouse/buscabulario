@@ -1,0 +1,184 @@
+# Buscabulario: plan
+
+Working title in the original brief: "Lookup Deck". Renamed **Buscabulario** (*buscar* + *vocabulario*) on 2027-01-01.
+Repository: `northernpowerhouse/buscabulario` (public, not yet created).
+Project folder: `/home/joe/projects/dev/buscabulario`.
+
+This document records **how** the app is being built: the agreed methods, decisions and current status. **What** it's for and what it must do is in [BRIEF.md](BRIEF.md). If the two conflict, the brief sets the goals and this plan records how they're met.
+
+## 1. Source terms review (2027-01-01)
+
+### Merriam-Webster: deferred
+- Licence for **non-commercial** use only. "Commercial" isn't defined beyond the FAQ ("supported by advertising, or makes money selling a product"). Use alongside paid lessons isn't addressed.
+- **1,000 queries a day per key**, shared by every user, because everyone goes through one key.
+- **No rules on caching, storage or offline use.** §5(a) forbids "automated or recorded queries" without written permission, so offline flashcards holding Merriam-Webster content are a grey area.
+- **§5(i) forbids "comparison with or benchmarking against"** other products, which rules out the planned 30-word comparison.
+- Must show the unmodified Merriam-Webster logo, and must not suggest endorsement. The licence can't be transferred, so anyone who runs their own copy of the app needs their own key.
+- Its coverage is described as strong on Latin-American Spanish, which works against preferring Spain.
+- **Decision:** the MVP uses Wiktionary only. Merriam-Webster could come back later as a live-only module behind a server that holds the key, if written permission is obtained.
+
+### Wiktionary via kaikki.org: used
+- Wiktionary text is CC BY-SA 4.0 (and GFDL). kaikki.org asks for a link back and, for academic work, a citation of Ylonen's Wiktextract paper (LREC 2022).
+- Attribution: "From Wiktionary (CC BY-SA 4.0)" with a link to the entry. Processed data files published by the app stay under CC BY-SA 4.0. The app code licence isn't affected.
+- No rate limits: the data is downloaded and served as static files.
+- To do: confirm the licence wording on Wiktionary's own pages before the first public release.
+
+### Tatoeba: used
+- Sentences are CC BY 2.0 FR, and some are also CC0. Commercial use is generally allowed. **Each sentence must show its author's username.**
+- Audio licences vary by contributor and some forbid reuse, so **audio isn't used in version 1**.
+- Automated use that overloads the site is forbidden, so the build uses the weekly downloads and never calls the API per lookup.
+- No base-word tagging: the build script matches sentences to base words using Wiktionary's form data.
+
+### WordReference
+- The site refused every automated request (HTTP 418), including its terms page. Nothing is fetched from it, now or ever.
+- Link formats used for the button: `https://www.wordreference.com/esen/<word>` (Spanish→English) and `https://www.wordreference.com/enes/<word>` (English→Spanish). **These come from memory and haven't been checked.** The owner will confirm them by tapping the button in stage 1.
+
+## 2. Data findings (tested on this machine, 2027-01-01)
+
+| Check | Result |
+|---|---|
+| Source file | `kaikki.org/dictionary/Spanish/kaikki.org-dictionary-Spanish.jsonl` (1.1 GB, English definitions, dump of 2026-10-30). Not `downloads/es/es-extract`, which is Spanish Wiktionary with Spanish definitions |
+| Entries | 124,625 Spanish entries with definitions, plus 689,512 entries that are only forms of another word |
+| "fuimos" | "first-person plural preterite indicative of **ir**" and "... of **ser**" |
+| "casas" | plural of casa (noun), and a form of casar (verb) |
+| "arbol" | no such entry; found as "árbol" by removing accents |
+| Regional labels | Spain 1,498 senses, Latin-America 1,281, Mexico 2,118, Rioplatense 744, etc. "ordenador" = Spain, "computadora" = Latin America |
+| Gender | masculine/feminine labels on senses, and in headers such as "árbol m (plural árboles)" |
+| English→Spanish | streamed from the English dictionary (3.4 GB) keeping only Spanish translations: 68,791 English words, grouped by meaning, with regional labels ("computer" → ordenador [Spain], computadora [Latin America]) |
+| English verb forms | form links ("went" → go) are kept by `data/filter_english.py` |
+| Size (as built) | **about 16.6 MB compressed**: Wiktionary Spanish 7.7 MB (about 60% of it forms), English 3.7 MB, form labels 0.1 MB, Tatoeba 5.1 MB. 2,205 Wiktionary files + 1,376 Tatoeba files; largest file about 67 KB compressed |
+
+**Result: no server is needed.** The whole dictionary can be static files that the app downloads and keeps.
+
+## 3. Architecture
+
+```
+Build time (GitHub Action, or locally)         Browser (PWA)
+────────────────────────────────────────        ──────────────────────────────────────
+data/fetch.sh  → data/raw/ (not committed)       Look up ─► sources/wiktionary.ts ─┐
+data/build_wiktionary.py → public/data/wiktionary/  │        sources/tatoeba.ts    ├─► static JSON files
+data/build_tatoeba.py    → public/data/tatoeba/     │        sources/wordreference.ts (link only)
+                                                    ▼
+                                             db (Dexie / IndexedDB): words, cards, reviews, settings
+                                             Service worker: app shell + cached data files
+```
+
+- **No back end.** Static hosting only. No API keys exist anywhere.
+- **Source modules** all implement one interface:
+  `{ id, name, attribution, lookup(query, direction) → Result[] }`. WordReference is link-only for now (`url(word, direction)`). A future keyed source would call a small proxy, on shift or a Cloudflare Worker, and that proxy would enforce the daily limit.
+
+## 4. Data pipeline
+
+Scripts live in `data/`. Generated output goes to `public/data/`, and both it and `data/raw/` are git-ignored.
+
+1. `data/fetch.sh`: downloads the Wiktionary Spanish JSONL, streams English Wiktionary through `filter_english.py`, and downloads the Tatoeba exports (`spa_sentences_detailed`, `eng_sentences_detailed`, `spa-eng_links`). Files already present are skipped, and any failure stops the script.
+2. `data/build_wiktionary.py` (about 50 s):
+   - **Folding rule** (shared with the app): lowercase, Unicode NFD, remove combining marks. So "árbol" and "arbol" fold to the same key. "año" and "ano" also share a key, so exact accent matches are ranked first.
+   - Senses that only point to another word (`form_of` / `alt_of`) go into the **forms index** and are not shown as meanings. A form is kept only if its base word has an entry (so obsolete spellings of forms, such as "fuymos", are dropped). Each row is `[lemma, label, form?]`: `label` indexes `labels-<lang>.json`, a list of templates such as `"plural of ~"` (9k Spanish, 4k English), and `form` is left out when it equals the folded key. The templates can be translated for the Spanish interface later.
+   - Senses with definitions become entries: `{w, p (part of speech), gen (m/f/mf), s: [{g: gloss, t: kept tags, x: [[es, en]]}]}`, with up to 10 senses and 2 short examples each. The kept tags are regions, register (colloquial, vulgar, formal...), transitivity, dated/archaic/rare, and gender only where senses differ (otherwise `gen` says it).
+   - English: the same folding and files. Senses are `{g: meaning, tr: [[spanish, tags]]}`, with up to 8 translations per meaning. **Spain-labelled translations sort first**, then unlabelled, then other regions.
+   - **Files are split by folded prefix**: 2 letters, lengthened up to 4 for any file over 350 KB (characters outside a–z, and padding for short words, become `_`). `meta.json` lists the files per language; the app picks the longest listed prefix of the folded query. File: `{e: {fold: [entries]}, f: {fold: [rows]}}`.
+3. `data/build_tatoeba.py` (about 20 s, after the Wiktionary build): pairs Spanish and English sentences (274,864 pairs with a known author on both sides), and uses the Wiktionary forms index to find each word's base form. It keeps up to 4 sentences of 12–90 characters per base word and direction, preferring sentences where the match isn't ambiguous ("fue" is both ir and ser) and lengths near 40. Stored as `[text, translation, author, translationAuthor, id, translationId]` in `public/data/tatoeba/<lang>/<shard>.json`, **using the Wiktionary file names** so the app has one resolver.
+4. **Rebuilt monthly by a GitHub Action**, with the output cached by month, so large data never goes into git.
+
+**Lookup in the app:** fold the query → load its file → exact entries first, then accent-insensitive matches, then "form of" matches (which load the base word's file) → add Tatoeba examples → show each result with its source and attribution link.
+
+## 5. Tech stack (approved)
+
+| Part | Choice | Version installed |
+|---|---|---|
+| UI | Svelte 5 + TypeScript, built with Vite | svelte 5.64, vite 8.4, TypeScript 6.0 |
+| Saved words | Dexie on IndexedDB | dexie 4.4 |
+| Spaced repetition | ts-fsrs (open-spaced-repetition) | ts-fsrs 6.0 |
+| Install and offline | vite-plugin-pwa (Workbox) | 2.0 |
+| Tests | Vitest + fake-indexeddb (+ @testing-library/svelte, jsdom) | vitest 5.1 |
+| Data build | Python 3 (standard library only) | 3.13 |
+| Node | 20.19 (the minimum Vite 8 supports) | |
+| Interface text | small in-house English/Spanish message files; language picked from the browser, with a switch in settings | |
+
+## 6. Licence (approved)
+
+- **Code: MIT.** It's the simplest for other teachers and developers to reuse. GPL-3.0 was the alternative, if copies other people change had to stay open, and the owner didn't choose it.
+- **Data:** Wiktionary-derived files are CC BY-SA 4.0. Tatoeba sentences are CC BY 2.0 FR, with the author shown on each sentence. The README and the app's About screen will both say this.
+
+## 7. Hosting (approved)
+
+- **GitHub Pages** at `https://northernpowerhouse.github.io/buscabulario/`. **Free.** HTTPS is included, which installing a PWA requires.
+- Shift (through Caddy on rover) is available but not used, because there's no server to run. It becomes an option only if a future source needs a key kept private.
+- Limits: Pages sites must be under 1 GB, with files under 100 MB. About 10–15 MB of data fits easily.
+
+## 8. Data model on the device (stage 2)
+
+Built for sync and export later: records have random UUIDs, `createdAt`/`updatedAt` timestamps and a `schemaVersion`, and deletes are soft (`deletedAt`).
+
+- **words**: `id, key (folded word + direction, unique), word, direction ('es-en' | 'en-es'), firstLookedUpAt, lastLookedUpAt, lookupCount, starred, chosenSense {source, entryRef, gloss}, translation (user-editable), note, source, found (bool)`
+- **cards**: one per word per card direction (`forward` word→translation, `reverse` translation→word), holding the FSRS card state (`due, stability, difficulty, reps, lapses, state, last_review`).
+- **reviews**: review log `{cardId, rating, reviewedAt, elapsed, scheduledDays, source: 'flashcard' | 'quiz'}`.
+- **settings**: interface language, default direction, automatically add lookups to Study (default **off**), Study reminders.
+- **Duplicate rule:** a lookup upserts on `key`. An existing entry gets `lookupCount += 1` and an updated `lastLookedUpAt`, never a new row.
+- **Saved words are kept in the word record itself** (the chosen meaning and translation), so flashcards never need the dictionary files and work offline.
+- **Backup:** a versioned JSON export/import of all tables. Restore merges by `id`, with the newest `updatedAt` winning.
+- **Protecting saved words:** the app asks for `navigator.storage.persist()`. Safari can delete the stored data of a site that isn't installed after 7 days without use, so the app asks iPhone users to "Add to Home Screen", and reminds everyone to back up.
+
+## 9. Stages
+
+Each stage ends with plain-language test steps for the owner and a deploy to GitHub Pages.
+
+### Stage 1: Lookup *(built locally, not yet published)*
+- Data pipeline: fetch, Wiktionary build, Tatoeba build, monthly Action.
+- The three-tab layout (Words and Study are placeholders), search box, direction switch.
+- Accent-insensitive search, base-form search, results with word type, gender, regional labels (Spain shown clearly), examples, attribution.
+- "Open in WordReference" button, and a not-found screen.
+- English/Spanish interface text from the start.
+- **Owner tests:** fuimos, arbol, coche, ordenador, casas, an English word ("computer", "went"), a nonsense word, and the WordReference button in both directions.
+
+### Stage 2: Saving
+- Automatic History on submit, with the duplicate rule, lookup count and dates.
+- Star to Study, the automatically-add-to-Study setting, choosing a meaning, editing the translation, notes, deleting.
+- Typed translation for words that weren't found.
+- Backup/restore file, and the warning about clearing browser data.
+- **Automated tests:** saving, duplicates (the same word twice → count 2), accent-folded duplicates, restore merge.
+- **Owner tests:** look up twice → count 2; star; edit; close and reopen the app → words still there.
+
+### Stage 3: Flashcards
+- ts-fsrs cards in both directions, Again/Hard/Good/Easy, cards due today.
+- Offline app shell, with an optional "Download whole dictionary for offline" button.
+- **Automated tests:** scheduling (due dates move correctly for each rating, reverse cards are independent, "Again" comes back soon).
+- **Owner tests:** review with flight mode on.
+
+### Stage 4: Quizzes
+- Multiple choice (wrong options taken from the user's own words, then the dictionary) and typed answers.
+- Accent check: the folded forms match but the exact ones don't → "Almost: watch the accent (árbol)".
+- Missed words are recorded as "Again" on their card, so they come back into review.
+- **Automated tests:** accent-only mismatch detection and the effect of a miss on scheduling.
+
+### Stage 5: Finishing
+- Complete English and Spanish interface text, accessibility checks (contrast, text size, screen-reader labels, one-handed reach), About/licences screen, README with setup instructions.
+- Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
+- Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
+
+## 10. Status (2027-01-01, stage 1 built locally, not yet published)
+
+Done:
+- Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
+- Data pipeline: `data/fetch.sh`, `filter_english.py`, `build_wiktionary.py`, `build_tatoeba.py` (`npm run build:data`, about 70 s). Sizes in §2.
+- App: folding and file resolver (`src/lib/fold.ts`), source modules (`src/lib/sources/`: Wiktionary, Tatoeba, WordReference link), `lookup.ts` combining them, Look up screen, placeholder Words/Study tabs, English/Spanish interface text with an EN/ES switch (saved in `localStorage` until stage 2 adds settings), Spanish names for common tags and parts of speech.
+- Ranking: exact spelling, then forms of the query ("casas" → casa, casar), then case differences, then accent-only matches; proper nouns rank last. Form links go only to the exact base word and prefer the same part of speech ("fuimos" → verb ser, not noun ser; "went" → go, not "Wend").
+- Tests: `npm test` (Vitest, 11 tests: folding, file resolver, lookup on a fixture dictionary, WordReference links). `npm run check` is clean.
+- `scripts/smoke.mjs` runs the owner's stage 1 words in a real browser against `vite preview` and saves screenshots to `scripts/out/` (Playwright 1.65.1 as a dev dependency). All pass with no page errors. `scripts/peek.py` prints what the built files hold for a word.
+- GitHub Actions workflow `.github/workflows/deploy.yml`: on push to `main`, monthly and on demand, it builds the data (cached per month and per build-script hash), type checks, tests, builds and deploys to Pages. README and MIT `LICENSE` written. Local git repository initialised.
+- `npm audit`: 4 moderate warnings, all in build-time tooling (glob/minimatch under vite-plugin-pwa → workbox-build). `npm audit --omit=dev` finds 0. The offered fix downgrades vite-plugin-pwa to 1.1.0, so it's left alone until upstream updates.
+
+Next:
+1. With the owner's OK: create `northernpowerhouse/buscabulario` (public), push, enable Pages (source: GitHub Actions), and check the first Actions run (the data download is about 4.5 GB).
+2. Owner runs the stage 1 tests on the live site (§9), including the WordReference links.
+3. Stage 2: saving.
+
+## 11. Open items
+- WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.
+- Merriam-Webster: deferred. It would need written permission for storage, offline use and use alongside paid lessons.
+- The WordReference link format hasn't been checked (see §1 above).
+- Confirm the exact Wiktionary licence wording before the first public release.
+- Custom domain: not requested. Using the default `github.io` address.
+- Form labels ("plural of ~") are English only. Translating the most common templates for the Spanish interface belongs in stage 5.
+- Long entries (for example "ir", 10 senses) make a long page. Consider collapsing senses after the first few.
