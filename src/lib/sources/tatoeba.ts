@@ -16,7 +16,7 @@ export const TATOEBA_ATTRIBUTION = {
 
 export const sentenceUrl = (id: number) => `https://tatoeba.org/en/sentences/show/${id}`
 
-/** Example sentences for a base word, in the language of that word. */
+/** Example sentences for a base word, or for one of its meanings ("go>ir"). */
 export function createTatoeba(load: Loader, maxShardLength: () => Promise<number>) {
   let sets: Promise<Record<Lang, Set<string>>> | undefined
   const shards = () =>
@@ -27,7 +27,7 @@ export function createTatoeba(load: Loader, maxShardLength: () => Promise<number
 
   return async function examples(word: string, lang: Lang): Promise<Example[]> {
     const key = fold(word)
-    const name = shardFor(key, (await shards())[lang], await maxShardLength())
+    const name = shardFor(key.split('>')[0], (await shards())[lang], await maxShardLength())
     if (!name) return []
     const data = (await load(`tatoeba/${lang}/${name}.json`)) as Record<string, RawExample[]>
     return (data[key] ?? []).map(([text, translation, author, translationAuthor, id, translationId]) => ({

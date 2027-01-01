@@ -2,7 +2,9 @@
   import { liveQuery } from 'dexie'
   import { lookup } from '../dictionary'
   import { posLabel, t, ui } from '../i18n.svelte'
+  import { describe, preferRegion } from '../meanings'
   import { db, type SavedWord } from '../saved/db'
+  import { settings } from '../saved/settings.svelte'
   import { chooseMeaning, deleteWord, meaningOf, setNote, setStarred, setTranslation, type Meaning } from '../saved/words'
 
   let { id, open = false }: { id: string; open?: boolean } = $props()
@@ -10,7 +12,7 @@
   let word = $state<SavedWord>()
   let expanded = $state(false)
   // Raw: the chosen one is written to the database, which can't store a reactive proxy.
-  let meanings = $state.raw<(Meaning & { label: string; text: string })[]>()
+  let meanings = $state.raw<(Meaning & { label: string; text: string; note: string })[]>()
   let meaningsError = $state(false)
   // The box being typed in shows its own text, so a slower database update can't move the cursor.
   let typing = $state<{ field: 'translation' | 'note'; text: string } | null>(null)
@@ -37,12 +39,14 @@
   async function loadMeanings(w: SavedWord) {
     meaningsError = false
     try {
-      const results = await lookup(w.word, w.direction)
+      const region = settings.region
+      const results = preferRegion(await lookup(w.word, w.direction), region)
+      const several = results.reduce((n, r) => n + r.senses.length, 0) > 1
       meanings = results.flatMap((r) =>
         r.senses.map((s) => ({
-          ...meaningOf(r, s, w.direction),
+          ...meaningOf(r, s, w.direction, region, several),
           label: `${r.word} · ${posLabel(r.pos)}`,
-          text: s.translations.length ? `${s.translations.map((tr) => tr.word).join(', ')} (${s.gloss})` : s.gloss,
+          ...(({ translation, note }) => ({ text: translation, note }))(describe(s, w.direction, region)),
         })),
       )
     } catch {
@@ -79,7 +83,7 @@
         <label>
           {w.found ? t('translationLabel') : t('typeTranslation')}
           <textarea
-            rows="2"
+            rows="3"
             value={typing?.field === 'translation' ? typing.text : w.translation}
             oninput={(e) => type('translation', e.currentTarget.value)}
             onblur={() => (typing = null)}
@@ -109,6 +113,7 @@
                     <button type="button" class={['meaning', { on: isChosen(m) }]} aria-pressed={isChosen(m)} onclick={() => chooseMeaning(w.id, { chosenSense: m.chosenSense, translation: m.translation })}>
                       <small>{m.label}</small>
                       {m.text}
+                      {#if m.note}<span class="note">{m.note}</span>{/if}
                     </button>
                   </li>
                 {/each}
@@ -164,8 +169,17 @@
   }
   .translation {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: pre-line;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .note {
+    display: block;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 400;
   }
   .count,
   .meta {

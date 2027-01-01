@@ -1,20 +1,37 @@
 <script lang="ts">
-  import type { Direction, Result } from '../sources/types'
+  import type { Direction, Example, Result } from '../sources/types'
   import { sourceLang } from '../sources/types'
   import { TATOEBA_ATTRIBUTION, sentenceUrl } from '../sources/tatoeba'
   import { posLabel, t, tagLabel } from '../i18n.svelte'
-  import { SPAIN_TAGS, isRegion } from '../tags'
+  import { PREFERRED_TAG, describe } from '../meanings'
+  import { settings } from '../saved/settings.svelte'
+  import { isRegion } from '../tags'
 
   let { result, direction }: { result: Result; direction: Direction } = $props()
 
   const genderKey = { m: 'gender_m', f: 'gender_f', mf: 'gender_mf' } as const
   const lang = $derived(sourceLang(direction))
   const other = $derived(lang === 'es' ? 'en' : 'es')
+  // A mixed list says nothing about which meaning is which, so it's only for single-meaning words.
+  const general = $derived(
+    result.senses.length === 1 && !result.senses[0].sentences?.length ? result.examples : [],
+  )
+  const usesTatoeba = $derived(general.length > 0 || result.senses.some((s) => s.sentences?.length))
 </script>
+
+{#snippet sentence(ex: Example)}
+  <p class="example">
+    <span {lang}>{ex.text}</span><br />
+    <span class="tr" lang={other}>{ex.translation}</span><br />
+    <a class="credit" href={sentenceUrl(ex.id)} target="_blank" rel="noopener">
+      {t('sentenceBy', { a: ex.author, b: ex.translationAuthor })} · Tatoeba
+    </a>
+  </p>
+{/snippet}
 
 {#snippet tagList(tags: string[])}
   {#each tags as tag (tag)}
-    <span class={["tag", { region: isRegion(tag), spain: SPAIN_TAGS.has(tag) }]}>{tagLabel(tag)}</span>
+    <span class={["tag", { region: isRegion(tag), preferred: PREFERRED_TAG[settings.region](tag) }]}>{tagLabel(tag)}</span>
   {/each}
 {/snippet}
 
@@ -31,40 +48,42 @@
 
   <ol class="senses">
     {#each result.senses as sense, i (i)}
+      {const d = $derived(describe(sense, direction, settings.region))}
       <li>
-        {#if sense.translations.length}
-          <div class="meaning">{sense.gloss}</div>
-          <ul class="translations" lang={other}>
+        <div class="use" lang="en">{d.note}</div>
+        <div class="words" lang={other}>
+          {#if sense.translations.length}
             {#each sense.translations as tr (tr.word)}
-              <li><strong>{tr.word}</strong> {@render tagList(tr.tags)}</li>
+              <div><strong>{tr.word}</strong> {@render tagList(tr.tags)}</div>
             {/each}
-          </ul>
-        {:else}
-          <div><span lang="en">{sense.gloss}</span> {@render tagList(sense.tags)}</div>
-        {/if}
-        {#each sense.examples as [es, en], j (j)}
-          <p class="example"><span lang="es">{es}</span><br /><span class="tr" lang="en">{en}</span></p>
-        {/each}
+          {:else}
+            <strong>{d.translation}</strong> {@render tagList(sense.tags)}
+          {/if}
+        </div>
+        <div class="examples">
+          {#each sense.examples as [es, en], j (j)}
+            <p class="example"><span lang="es">{es}</span><br /><span class="tr" lang="en">{en}</span></p>
+          {/each}
+          {#each sense.sentences ?? [] as ex (ex.id)}
+            {@render sentence(ex)}
+          {/each}
+        </div>
       </li>
     {/each}
   </ol>
 
-  {#if result.examples.length}
+  {#if general.length}
     <section class="tatoeba">
       <h3>{t('examples')}</h3>
-      {#each result.examples as ex (ex.id)}
-        <p class="example">
-          <span {lang}>{ex.text}</span><br />
-          <span class="tr" lang={other}>{ex.translation}</span><br />
-          <a class="credit" href={sentenceUrl(ex.id)} target="_blank" rel="noopener">
-            {t('sentenceBy', { a: ex.author, b: ex.translationAuthor })} · Tatoeba
-          </a>
-        </p>
+      {#each general as ex (ex.id)}
+        {@render sentence(ex)}
       {/each}
-      <p class="licence">
-        Tatoeba, <a href={TATOEBA_ATTRIBUTION.licenceUrl} target="_blank" rel="noopener">{TATOEBA_ATTRIBUTION.licence}</a>
-      </p>
     </section>
+  {/if}
+  {#if usesTatoeba}
+    <p class="licence">
+      Tatoeba, <a href={TATOEBA_ATTRIBUTION.licenceUrl} target="_blank" rel="noopener">{TATOEBA_ATTRIBUTION.licence}</a>
+    </p>
   {/if}
 
   <footer class="licence">
@@ -103,19 +122,23 @@
     color: var(--muted);
   }
   .senses {
+    list-style: none;
     margin: 0.6rem 0 0;
-    padding-left: 1.4rem;
+    padding: 0;
   }
   .senses > li {
-    margin-bottom: 0.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: 0.75rem;
+    border-top: 1px solid var(--border);
+    padding: 0.45rem 0;
   }
-  .meaning {
+  .use {
     color: var(--muted);
+    font-size: 0.9rem;
   }
-  .translations {
-    list-style: none;
-    padding: 0;
-    margin: 0.15rem 0 0;
+  .examples {
+    grid-column: 1 / -1;
   }
   .tag {
     display: inline-block;
@@ -129,7 +152,7 @@
   .tag.region {
     background: var(--chip-region);
   }
-  .tag.spain {
+  .tag.preferred {
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 600;

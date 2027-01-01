@@ -2,9 +2,10 @@
   import { liveQuery } from 'dexie'
   import { t } from '../i18n.svelte'
   import { exportBackup, parseBackup, restoreBackup } from '../saved/backup'
+  import type { Region } from '../meanings'
   import type { SavedWord } from '../saved/db'
   import { saveFile } from '../saved/saveFile'
-  import { loadSettings, saveAutoStudy, settings } from '../saved/settings.svelte'
+  import { loadSettings, saveAutoStudy, saveRegion, settings } from '../saved/settings.svelte'
   import { listWords } from '../saved/words'
   import SavedWordCard from './SavedWord.svelte'
 
@@ -63,6 +64,13 @@
     <input type="checkbox" checked={settings.autoStudy} onchange={(e) => saveAutoStudy(e.currentTarget.checked)} />
     {t('autoStudy')}
   </label>
+  <label class="region">
+    {t('spanishVariety')}
+    <select value={settings.region} onchange={(e) => saveRegion(e.currentTarget.value as Region)}>
+      <option value="peninsular">{t('peninsular')}</option>
+      <option value="latam">{t('latam')}</option>
+    </select>
+  </label>
   <p>{t('backupWarning')}</p>
   {#if onIos}<p>{t('iosHint')}</p>{/if}
   <div class="actions">
@@ -110,6 +118,21 @@
     width: 1.3rem;
     height: 1.3rem;
     accent-color: var(--accent);
+  }
+  .region {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.8rem;
+  }
+  select {
+    font: inherit;
+    padding: 0.4rem 0.6rem;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-h);
   }
   .actions {
     display: flex;

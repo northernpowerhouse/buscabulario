@@ -31,7 +31,7 @@ export interface SavedWord {
 }
 
 export interface Setting {
-  id: 'uiLang' | 'direction' | 'autoStudy'
+  id: 'uiLang' | 'direction' | 'autoStudy' | 'region'
   value: string | boolean
   updatedAt: number
 }

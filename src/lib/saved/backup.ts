@@ -53,6 +53,7 @@ const SETTING: Record<Setting['id'], Check> = {
   uiLang: (v) => v === 'en' || v === 'es',
   direction: (v) => v === 'es-en' || v === 'en-es',
   autoStudy: bool,
+  region: (v) => v === 'peninsular' || v === 'latam',
 }
 
 /** Reads a backup file, throwing if any part of it isn't what the app writes. */

@@ -184,7 +184,11 @@ Stage 2, built:
 
 Test APK for stage 2 (2027-01-01): all 21 emulator checks pass. Backup uses Android's share sheet (`src/lib/saved/saveFile.ts`; the WebView ignores download links). Signed with a fixed key, `debug.keystore` in `projects/dev/buscabulario-apk/`, so later builds install over it. The stage 1 APK used a different key and has to be uninstalled first.
 
-Open: the default translation is the first listed meaning, which can be a poor one ("computer" → "computador", although "ordenador" is the Spain word; "went" → "hacer"). Proposed: prefer the first meaning that has a Spain-labelled translation.
+Owner feedback (2027-01-01), done:
+- Ambiguous words show a short description of each use beside its translations, like WordReference. The saved translation lists up to three, one per line, with the description (`src/lib/meanings.ts`).
+- A setting chooses Spain (default) or Latin American Spanish first.
+- English meanings are ordered by how many of their Spanish words are defined back as the English word, so "went" leads with "ir". Wiktionary still has far fewer meanings than WordReference.
+- Tatoeba examples sit under the meaning they illustrate (keys like `go>ir`, built by `build_tatoeba.py`). Accents must match, future "going to" / "ir a" is ignored, and very common words only get examples for their main meaning, so many meanings have none. The mixed list is shown only for words with one meaning.
 
 Next:
 1. Deploy stage 2 (push to `main`), then the owner's tests.

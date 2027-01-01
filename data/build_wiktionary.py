@@ -25,7 +25,7 @@ OUT = os.path.join(HERE, "..", "public", "data", "wiktionary")
 MAX_SENSES = 10
 MAX_EXAMPLES = 2
 MAX_EXAMPLE_LEN = 140
-MAX_TRANSLATIONS = 8
+MAX_TRANSLATIONS = 12
 SHARD_LIMIT = 350_000  # bytes of JSON before a shard is split by one more letter
 BASE_SHARD_LEN = 2
 MAX_SHARD_LEN = 4
@@ -174,7 +174,19 @@ def translation_rank(tags):
     return 0 if any(t in SPAIN_TAGS for t in regions) else 2
 
 
-def build_english(path):
+def translated_back(spanish):
+    """English words each Spanish word is defined as in its first two meanings: "ir" → "go"."""
+    back = defaultdict(set)
+    for bucket in spanish.values():
+        for entry in bucket:
+            for s in entry["s"][:2]:
+                for part in re.split(r"[,;]", re.sub(r"\([^)]*\)", "", s["g"])):
+                    part = part.strip().lower()
+                    back[entry["w"]].add(part[3:] if part.startswith("to ") else part)
+    return back
+
+
+def build_english(path, back):
     entries, forms = defaultdict(list), defaultdict(list)
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -192,7 +204,10 @@ def build_english(path):
                 if row[0] not in (r[0] for r in sense):
                     sense.append(row)
             senses = []
-            for gloss, rows in list(by_sense.items())[:MAX_SENSES]:
+            # Wiktionary's order is arbitrary ("go": "make a sound" first), so lead with the
+            # meanings whose Spanish words are defined as this word.
+            usual = sorted(by_sense.items(), key=lambda kv: -sum(word.lower() in back.get(r[0], ()) for r in kv[1]))
+            for gloss, rows in usual[:MAX_SENSES]:
                 rows.sort(key=lambda r: translation_rank(r[1]))
                 senses.append({"g": gloss, "tr": rows[:MAX_TRANSLATIONS]})
             entries[fold(word)].append({"w": word, "p": e.get("pos"), "s": senses})
@@ -252,9 +267,11 @@ def main():
     en_path = os.path.join(RAW, "wiktionary-english-filtered.jsonl")
     meta = {"built": datetime.date.today().isoformat(), "source": "Wiktionary via kaikki.org",
             "licence": "CC BY-SA 4.0", "shardPrefix": [BASE_SHARD_LEN, MAX_SHARD_LEN]}
-    meta["es"] = write("es", *build_spanish(es_path)) | {"dump": dump_date(es_path)}
+    es_entries, es_forms = build_spanish(es_path)
+    back = translated_back(es_entries)
+    meta["es"] = write("es", es_entries, es_forms) | {"dump": dump_date(es_path)}
     print("es:", meta["es"]["entries"], "entries,", len(meta["es"]["shards"]), "files", file=sys.stderr)
-    meta["en"] = write("en", *build_english(en_path)) | {"dump": dump_date(en_path)}
+    meta["en"] = write("en", *build_english(en_path, back)) | {"dump": dump_date(en_path)}
     print("en:", meta["en"]["entries"], "entries,", len(meta["en"]["shards"]), "files", file=sys.stderr)
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)

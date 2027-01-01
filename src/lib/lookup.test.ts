@@ -41,7 +41,7 @@ const files: Record<string, unknown> = {
   'wiktionary/en/go.json': { e: { go: [{ w: 'go', p: 'verb', s: [{ g: 'to move', tr: [['ir', []]] }] }] }, f: {} },
   'wiktionary/en/we.json': { e: { wend: [{ w: 'Wend', p: 'noun', s: [{ g: 'a Sorb', tr: [['sorabo', []]] }] }] }, f: { went: [['go', 0], ['wend', 0]] } },
   'tatoeba/meta.json': { es: { shards: ['ca'] }, en: { shards: [] } },
-  'tatoeba/es/ca.json': { casa: [['Mi casa es tu casa.', 'My house is your house.', 'ana', 'ben', 1, 2]] },
+  'tatoeba/es/ca.json': { casa: [['Mi casa es tu casa.', 'My house is your house.', 'ana', 'ben', 1, 2]], 'casa>house': [['La casa es grande.', 'The house is big.', 'ana', 'ben', 3, 4]] },
 }
 
 const load: Loader = async (path) => {
@@ -76,6 +76,11 @@ describe('lookup', () => {
   it('adds Tatoeba sentences to the base word', async () => {
     const [r] = await lookup('casas', 'es-en')
     expect(r.examples[0]).toMatchObject({ text: 'Mi casa es tu casa.', author: 'ana', translationAuthor: 'ben' })
+  })
+
+  it('adds sentences to the meaning they illustrate', async () => {
+    const [r] = await lookup('casa', 'es-en')
+    expect(r.senses[0].sentences?.map((s) => s.text)).toEqual(['La casa es grande.'])
   })
 
   it('looks up English words and their past forms', async () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { lookup } from '../dictionary'
+  import { preferRegion } from '../meanings'
   import { saveDirection, settings } from '../saved/settings.svelte'
   import { recordLookup } from '../saved/words'
   import type { Direction, Result } from '../sources/types'
@@ -10,7 +11,8 @@
 
   let query = $state('')
   let searched = $state<{ query: string; direction: Direction } | null>(null)
-  let results = $state<Result[]>([])
+  let results = $state.raw<Result[]>([])
+  const shown = $derived(preferRegion(results, settings.region))
   let status = $state<'idle' | 'loading' | 'error'>('idle')
   let latest = 0
   let saved = $state<{ id: string; found: boolean } | null>(null)
@@ -44,7 +46,10 @@
     let record: { id: string; found: boolean } | null = null
     if (submitted) {
       try {
-        record = await recordLookup(q, direction, found ?? [], { autoStudy: settings.autoStudy })
+        record = await recordLookup(q, direction, preferRegion(found ?? [], settings.region), {
+          autoStudy: settings.autoStudy,
+          region: settings.region,
+        })
         void navigator.storage?.persist?.()
       } catch {
         saveError = true
@@ -107,7 +112,7 @@
       <p>{t('notFoundHint')}</p>
     </div>
   {:else}
-    {#each results as result (result.word + result.pos)}
+    {#each shown as result (result.word + result.pos)}
       <ResultCard {result} direction={searched.direction} />
     {/each}
   {/if}

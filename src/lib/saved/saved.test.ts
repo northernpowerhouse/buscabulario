@@ -67,7 +67,7 @@ describe('saving', () => {
     const { id } = await recordLookup('árbol', 'es-en', tree)
     await setStarred(id, true)
     await setNote(id, 'in the park')
-    await chooseMeaning(id, meaningOf(tree[0], { ...tree[0].senses[0], gloss: 'shaft' }, 'es-en'))
+    await chooseMeaning(id, meaningOf(tree[0], { ...tree[0].senses[0], gloss: 'shaft' }, 'es-en', 'peninsular', false))
     await setTranslation(id, 'a tree')
     await recordLookup('árbol', 'es-en', tree)
     expect(await listWords()).toMatchObject([

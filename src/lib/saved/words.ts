@@ -1,4 +1,5 @@
 import { fold } from '../fold'
+import { defaultTranslation, describe, line, type Region } from '../meanings'
 import type { Direction, Result, Sense } from '../sources/types'
 import { db, SCHEMA_VERSION, type ChosenSense, type SavedWord } from './db'
 
@@ -15,10 +16,17 @@ export interface Meaning {
   translation: string
 }
 
-export function meaningOf(result: Result, sense: Sense, direction: Direction): Meaning {
+export function meaningOf(
+  result: Result,
+  sense: Sense,
+  direction: Direction,
+  region: Region,
+  ambiguous: boolean,
+): Meaning {
+  const { translation, note } = describe(sense, direction, region)
   return {
     chosenSense: { source: result.source, entryRef: { word: result.word, pos: result.pos }, gloss: sense.gloss },
-    translation: (direction === 'en-es' && sense.translations[0]?.word) || sense.gloss,
+    translation: line(translation, ambiguous ? note : ''),
   }
 }
 
@@ -33,11 +41,13 @@ export function recordLookup(
   query: string,
   direction: Direction,
   results: Result[],
-  { autoStudy = false, now = Date.now() } = {},
+  { autoStudy = false, now = Date.now(), region = 'peninsular' as Region } = {},
 ): Promise<SavedWord> {
   const key = wordKey(query, direction)
-  const first = results[0]?.senses[0]
-  const meaning = first ? meaningOf(results[0], first, direction) : null
+  const translation = results[0]?.senses.length ? defaultTranslation(results, direction, region) : ''
+  // With several meanings listed, none is marked as the chosen one until the user picks.
+  const first = translation.includes('\n') ? undefined : results[0]?.senses[0]
+  const chosen = first ? meaningOf(results[0], first, direction, region, false).chosenSense : null
 
   return db.transaction('rw', db.words, async () => {
     const old = await db.words.where('key').equals(key).first()
@@ -67,13 +77,15 @@ export function recordLookup(
         schemaVersion: SCHEMA_VERSION,
       }
     }
-    if (meaning) {
+    if (translation) {
       // Also fills in a word that failed to load or wasn't found earlier, keeping anything typed.
       if (!word.found) word.word = spelling(query, results)
       word.found = true
-      word.source = meaning.chosenSense.source
-      word.chosenSense ??= meaning.chosenSense
-      word.translation ||= meaning.translation
+      word.source = results[0].source
+      if (!word.translation) {
+        word.translation = translation
+        word.chosenSense = chosen
+      }
     }
     await db.words.put(word)
     return word

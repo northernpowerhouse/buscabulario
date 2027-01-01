@@ -8,7 +8,8 @@ A free, open-source Spanish–English dictionary that keeps every word you look 
 
 - Spanish→English and English→Spanish lookup
 - Finds words typed without accents ("arbol" → árbol) and conjugated or plural forms ("fuimos" → ir, ser)
-- Word type, gender, regional labels (Spain highlighted) and examples
+- Each meaning with a short description of its use; Spain or Latin American Spanish first, as you choose
+- Word type, gender, regional labels and examples
 - Example sentences from Tatoeba, credited to their authors
 - An "Open in WordReference" link for every search
 - Every search is saved, once per word, with a count; star words, pick the meaning to learn, edit the translation and add notes

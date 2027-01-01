@@ -24,6 +24,8 @@ export interface Sense {
   examples: [string, string][]
   /** English→Spanish only: the Spanish words for this meaning. */
   translations: Translation[]
+  /** Tatoeba sentences using the word in this meaning. */
+  sentences?: Example[]
 }
 
 export interface FormLink {
