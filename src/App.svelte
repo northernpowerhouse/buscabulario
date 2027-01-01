@@ -1,6 +1,8 @@
 <script lang="ts">
   import LookUp from './lib/components/LookUp.svelte'
-  import { setUiLang, t, ui } from './lib/i18n.svelte'
+  import Words from './lib/components/Words.svelte'
+  import { t, ui } from './lib/i18n.svelte'
+  import { saveUiLang } from './lib/saved/settings.svelte'
 
   type Tab = 'lookup' | 'words' | 'study'
   let tab = $state<Tab>('lookup')
@@ -15,8 +17,8 @@
 <header class="top">
   <h1>{t('appName')}</h1>
   <div class="langs" role="group" aria-label={t('interfaceLanguage')}>
-    <button class={{ active: ui.lang === 'en' }} aria-pressed={ui.lang === 'en'} onclick={() => setUiLang('en')}>EN</button>
-    <button class={{ active: ui.lang === 'es' }} aria-pressed={ui.lang === 'es'} onclick={() => setUiLang('es')}>ES</button>
+    <button class={{ active: ui.lang === 'en' }} aria-pressed={ui.lang === 'en'} onclick={() => saveUiLang('en')}>EN</button>
+    <button class={{ active: ui.lang === 'es' }} aria-pressed={ui.lang === 'es'} onclick={() => saveUiLang('es')}>ES</button>
   </div>
 </header>
 
@@ -24,7 +26,7 @@
   <!-- Kept mounted so the search and its results survive switching tabs. -->
   <div hidden={tab !== 'lookup'}><LookUp /></div>
   {#if tab === 'words'}
-    <p class="placeholder">{t('wordsPlaceholder')}<br />{t('comingSoon')}</p>
+    <Words />
   {:else if tab === 'study'}
     <p class="placeholder">{t('studyPlaceholder')}<br />{t('comingSoon')}</p>
   {/if}

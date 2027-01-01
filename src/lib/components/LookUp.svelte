@@ -1,53 +1,70 @@
 <script lang="ts">
-  import { createLookup } from '../lookup'
-  import { fetchLoader } from '../sources/loader'
+  import { lookup } from '../dictionary'
+  import { saveDirection, settings } from '../saved/settings.svelte'
+  import { recordLookup } from '../saved/words'
   import type { Direction, Result } from '../sources/types'
   import { wordReferenceUrl } from '../sources/wordreference'
-  import { t, ui } from '../i18n.svelte'
+  import { t } from '../i18n.svelte'
   import ResultCard from './ResultCard.svelte'
+  import SavedWord from './SavedWord.svelte'
 
-  const lookup = createLookup(fetchLoader())
-
-  function initialDirection(): Direction {
-    const saved = localStorage.getItem('direction')
-    if (saved === 'es-en' || saved === 'en-es') return saved
-    return ui.lang === 'es' ? 'en-es' : 'es-en'
-  }
-
-  let direction = $state<Direction>(initialDirection())
   let query = $state('')
   let searched = $state<{ query: string; direction: Direction } | null>(null)
   let results = $state<Result[]>([])
   let status = $state<'idle' | 'loading' | 'error'>('idle')
   let latest = 0
+  let saved = $state<{ id: string; found: boolean } | null>(null)
+  let saveError = $state(false)
 
   function switchDirection() {
-    direction = direction === 'es-en' ? 'en-es' : 'es-en'
-    localStorage.setItem('direction', direction)
+    saveDirection(settings.direction === 'es-en' ? 'en-es' : 'es-en')
     if (searched) search()
   }
 
-  async function search(event?: SubmitEvent) {
-    event?.preventDefault()
+  function submit(event: SubmitEvent) {
+    event.preventDefault()
+    search(true)
+  }
+
+  /** Only a submitted search is recorded, not a repeat caused by switching direction. */
+  async function search(submitted = false) {
     const q = query.trim()
     if (!q) return
+    const direction: Direction = settings.direction
     const id = ++latest
     status = 'loading'
+    saved = null
+    saveError = false
+    let found: Result[] | null = null
     try {
-      const found = await lookup(q, direction)
-      if (id !== latest) return
+      found = await lookup(q, direction)
+    } catch {
+      // Still recorded below, so a search made offline isn't lost.
+    }
+    let record: { id: string; found: boolean } | null = null
+    if (submitted) {
+      try {
+        record = await recordLookup(q, direction, found ?? [], { autoStudy: settings.autoStudy })
+        void navigator.storage?.persist?.()
+      } catch {
+        saveError = true
+      }
+    }
+    if (id !== latest) return
+    saved = record
+    if (found) {
       results = found
       searched = { query: q, direction }
       status = 'idle'
-    } catch {
-      if (id === latest) status = 'error'
+    } else {
+      status = 'error'
     }
   }
 </script>
 
-<form class="search" onsubmit={search} role="search">
+<form class="search" onsubmit={submit} role="search">
   <div class="direction">
-    <span>{direction === 'es-en' ? t('dirEsEn') : t('dirEnEs')}</span>
+    <span>{settings.direction === 'es-en' ? t('dirEsEn') : t('dirEnEs')}</span>
     <button type="button" class="swap" onclick={switchDirection} aria-label={t('switchDirection')}>⇄</button>
   </div>
   <div class="row">
@@ -55,8 +72,8 @@
       type="search"
       bind:value={query}
       aria-label={t('searchLabel')}
-      placeholder={direction === 'es-en' ? t('searchPlaceholderEs') : t('searchPlaceholderEn')}
-      lang={direction === 'es-en' ? 'es' : 'en'}
+      placeholder={settings.direction === 'es-en' ? t('searchPlaceholderEs') : t('searchPlaceholderEn')}
+      lang={settings.direction === 'es-en' ? 'es' : 'en'}
       autocapitalize="off"
       autocomplete="off"
       spellcheck="false"
@@ -73,6 +90,15 @@
     <p class="status error">{t('loadError')}</p>
   {/if}
 </div>
+
+{#if saveError}
+  <p class="status error">{t('storageError')}</p>
+{/if}
+{#if saved}
+  {#key saved.id}
+    <SavedWord id={saved.id} open={!saved.found && status === 'idle'} />
+  {/key}
+{/if}
 
 {#if searched && status !== 'error'}
   {#if results.length === 0}

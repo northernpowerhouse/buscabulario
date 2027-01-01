@@ -111,10 +111,10 @@ Scripts live in `data/`. Generated output goes to `public/data/`, and both it an
 
 Built for sync and export later: records have random UUIDs, `createdAt`/`updatedAt` timestamps and a `schemaVersion`, and deletes are soft (`deletedAt`).
 
-- **words**: `id, key (folded word + direction, unique), word, direction ('es-en' | 'en-es'), firstLookedUpAt, lastLookedUpAt, lookupCount, starred, chosenSense {source, entryRef, gloss}, translation (user-editable), note, source, found (bool)`
-- **cards**: one per word per card direction (`forward` word→translation, `reverse` translation→word), holding the FSRS card state (`due, stability, difficulty, reps, lapses, state, last_review`).
-- **reviews**: review log `{cardId, rating, reviewedAt, elapsed, scheduledDays, source: 'flashcard' | 'quiz'}`.
-- **settings**: interface language, default direction, automatically add lookups to Study (default **off**), Study reminders.
+- **words**: `id, key (direction + folded word, keeping ñ so that "año" and "ano" stay apart; unique), word, direction ('es-en' | 'en-es'), firstLookedUpAt, lastLookedUpAt, lookupCount, starred, chosenSense {source, entryRef, gloss}, translation (user-editable), note, source, found (bool)`
+- **cards** (added in stage 3): one per word per card direction (`forward` word→translation, `reverse` translation→word), holding the FSRS card state (`due, stability, difficulty, reps, lapses, state, last_review`).
+- **reviews** (added in stage 3): review log `{cardId, rating, reviewedAt, elapsed, scheduledDays, source: 'flashcard' | 'quiz'}`.
+- **settings**: interface language, default direction, automatically add lookups to Study (default **off**). Study reminders come later. Language and direction are also copied to `localStorage` so the first screen is right before the database opens.
 - **Duplicate rule:** a lookup upserts on `key`. An existing entry gets `lookupCount += 1` and an updated `lastLookedUpAt`, never a new row.
 - **Saved words are kept in the word record itself** (the chosen meaning and translation), so flashcards never need the dictionary files and work offline.
 - **Backup:** a versioned JSON export/import of all tables. Restore merges by `id`, with the newest `updatedAt` winning.
@@ -132,7 +132,7 @@ Each stage ends with plain-language test steps for the owner and a deploy to Git
 - English/Spanish interface text from the start.
 - **Owner tests:** fuimos, arbol, coche, ordenador, casas, an English word ("computer", "went"), a nonsense word, and the WordReference button in both directions.
 
-### Stage 2: Saving
+### Stage 2: Saving *(built 2027-01-01, waiting for the owner's tests)*
 - Automatic History on submit, with the duplicate rule, lookup count and dates.
 - Star to Study, the automatically-add-to-Study setting, choosing a meaning, editing the translation, notes, deleting.
 - Typed translation for words that weren't found.
@@ -157,7 +157,7 @@ Each stage ends with plain-language test steps for the owner and a deploy to Git
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-01, stage 1 complete)
+## 10. Status (2027-01-01, stage 2 built, not yet deployed)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -175,8 +175,16 @@ Done:
 
 - Owner confirmed the WordReference button in both directions on a phone (2027-01-01). It opens the WordReference app when installed. **Stage 1 complete.**
 
+Stage 2, built:
+- Storage in `src/lib/saved/` (`db.ts`, `words.ts`, `backup.ts`, `settings.svelte.ts`); screens `SavedWord.svelte` (used on Look up and Words) and `Words.svelte`.
+- The saved word is what was typed, or the dictionary's spelling when that differs only by accents or capitals. "fuimos" is saved as "fuimos", with its chosen meaning pointing at "ir". A search whose dictionary files fail to load is still saved.
+- A new word gets the first meaning as its translation (English→Spanish: the first Spanish word). Looking it up again never replaces edits. A deleted word that is looked up again starts afresh.
+- Restore matches by `id` and by key (the same word saved on two devices), newest change wins.
+- Tests: 26 in `npm test`; `scripts/smoke.mjs` also covers count, star, edit, reopening, delete, backup/restore and settings, all passing.
+
 Next:
-1. Stage 2: saving.
+1. Deploy stage 2 (push to `main`), then the owner's tests.
+2. Stage 3: flashcards. Decide what the card front shows for a saved form such as "fuimos" (the form or "ir").
 
 ## 11. Open items
 - WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.
