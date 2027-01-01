@@ -3,6 +3,7 @@
   import { t } from '../i18n.svelte'
   import { exportBackup, parseBackup, restoreBackup } from '../saved/backup'
   import type { SavedWord } from '../saved/db'
+  import { saveFile } from '../saved/saveFile'
   import { loadSettings, saveAutoStudy, settings } from '../saved/settings.svelte'
   import { listWords } from '../saved/words'
   import SavedWordCard from './SavedWord.svelte'
@@ -23,12 +24,8 @@
   const onIos = /iP(hone|ad|od)/.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches
 
   async function download() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(await exportBackup())], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `buscabulario-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    const name = `buscabulario-${new Date().toISOString().slice(0, 10)}.json`
+    await saveFile(name, JSON.stringify(await exportBackup()))
   }
 
   async function restore(input: HTMLInputElement) {
