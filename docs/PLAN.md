@@ -122,7 +122,7 @@ Built for sync and export later: records have random UUIDs, `createdAt`/`updated
 
 ## 9. Stages
 
-Each stage ends with plain-language test steps for the owner and a deploy to GitHub Pages.
+Each stage ends with plain-language test steps for the owner, a deploy to GitHub Pages, and a test APK: built, checked on a headless emulator and uploaded as a GitHub pre-release.
 
 ### Stage 1: Lookup *(complete 2027-01-01)*
 - Data pipeline: fetch, Wiktionary build, Tatoeba build, monthly Action.
@@ -181,6 +181,10 @@ Stage 2, built:
 - A new word gets the first meaning as its translation (English→Spanish: the first Spanish word). Looking it up again never replaces edits. A deleted word that is looked up again starts afresh.
 - Restore matches by `id` and by key (the same word saved on two devices), newest change wins.
 - Tests: 26 in `npm test`; `scripts/smoke.mjs` also covers count, star, edit, reopening, delete, backup/restore and settings, all passing.
+
+Test APK for stage 2 (2027-01-01): all 21 emulator checks pass. Backup uses Android's share sheet (`src/lib/saved/saveFile.ts`; the WebView ignores download links). Signed with a fixed key, `debug.keystore` in `projects/dev/buscabulario-apk/`, so later builds install over it. The stage 1 APK used a different key and has to be uninstalled first.
+
+Open: the default translation is the first listed meaning, which can be a poor one ("computer" → "computador", although "ordenador" is the Spain word; "went" → "hacer"). Proposed: prefer the first meaning that has a Spain-labelled translation.
 
 Next:
 1. Deploy stage 2 (push to `main`), then the owner's tests.
