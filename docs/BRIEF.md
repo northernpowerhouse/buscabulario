@@ -1,7 +1,7 @@
 # Buscabulario: brief
 
 Working title in the original brief: "Lookup Deck". Renamed **Buscabulario** (*buscar* + *vocabulario*) on 2027-01-01.
-Repository: `northernpowerhouse/buscabulario` (public, not yet created).
+Repository: `northernpowerhouse/buscabulario` (public).
 Project folder: `/home/joe/projects/dev/buscabulario`.
 
 This document says **what** the app is for and what it must do. **How** it's being built (agreed methods, decisions and current status) is in [PLAN.md](PLAN.md).
@@ -70,10 +70,14 @@ Requirements for every source:
 - Every **submitted** search goes into History automatically, not each keystroke.
 - Records the word, direction, date(s) and number of lookups. **Never creates duplicates**: looking up the same word twice gives one entry with a count of 2.
 - Star a word to add it to Study. There's an option, off by default, to add every lookup to Study automatically.
-- Choose which meaning to learn, edit the translation, add a note, delete entries.
+- Choose which meanings to learn, edit the translation, add a note, delete entries.
+- Each meaning shows a short description of its use, with its own translations and examples.
+- A setting chooses whether Spain (default) or Latin American Spanish is shown first.
 
 ### 7.3 Flashcards
 - Both directions: word → translation and translation → word.
+- **One flashcard per meaning**, to reflect how language is used. Each card says which use it means, for example: *go* (to move from one place to another, away from the speaker and listener) = *ir*.
+- **Verbs appear in the infinitive.** Looking up a conjugated form ("fuimos") gives cards for its infinitive (*ir*, *ser*). Conjugations are practised separately (§7.5).
 - An established spaced-repetition algorithm (FSRS) through a maintained library.
 - After each card: **Again / Hard / Good / Easy**.
 - Shows how many cards are due today.
@@ -82,6 +86,10 @@ Requirements for every source:
 - Multiple choice and typed answers, using the user's own Study words.
 - An answer that's wrong only because of an accent is pointed out rather than simply failed.
 - Missed words go back into review.
+
+### 7.5 Conjugation practice
+- An exercise of its own, apart from the flashcards, for conjugating verbs.
+- Especially irregular verbs.
 
 ## 8. Data and privacy
 - No accounts. Each user's words are stored on their own device.
@@ -108,6 +116,8 @@ Accounts and syncing between devices, teacher-shared lists, Excel/CSV/Anki expor
 - [ ] "fuimos" leads to its base verbs "ser" and "ir", and "arbol" finds "árbol".
 - [ ] My words are still there after closing and reopening the app.
 - [ ] Saved flashcards work with the connection off.
+- [ ] A word with several meanings gives a separate flashcard for each.
+- [ ] I can practise verb conjugations, including irregular verbs.
 - [ ] It works on Android Chrome, iPhone Safari and a desktop browser.
 - [ ] No API key appears in the browser code or the repository.
 - [ ] Automated tests cover saving, duplicates and review scheduling.
@@ -117,6 +127,6 @@ Accounts and syncing between devices, teacher-shared lists, Excel/CSV/Anki expor
 2. Check the source terms and report problems. *(Done: [PLAN.md §1](PLAN.md#1-source-terms-review-2027-01-01).)*
 3. Compare sources on sample words. *(Dropped: only one dictionary source remains. The owner can still send words to check in stage 1.)*
 4. Propose the stack and plan, then wait for approval. *(Approved 2027-01-01: [PLAN.md](PLAN.md).)*
-5. Build in small working stages: lookup, saving, flashcards, quizzes.
+5. Build in small working stages: lookup, saving, flashcards, quizzes, conjugation practice.
 6. After each stage, explain in plain language how to test it.
 7. Prefer free or low-cost hosting, and mention any cost first. *(The chosen hosting is free.)*

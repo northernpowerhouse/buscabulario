@@ -2,7 +2,7 @@
 
 A free, open-source Spanish–English dictionary that keeps every word you look up and turns them into flashcards and quizzes. It runs entirely in the browser, with no accounts, no tracking and no server.
 
-**Status:** stage 2 (saving) of 5. See [docs/BRIEF.md](docs/BRIEF.md) for what the app is for and [docs/PLAN.md](docs/PLAN.md) for how it's built.
+**Status:** stage 2 (saving) of 6. See [docs/BRIEF.md](docs/BRIEF.md) for what the app is for and [docs/PLAN.md](docs/PLAN.md) for how it's built.
 
 ## Features so far
 

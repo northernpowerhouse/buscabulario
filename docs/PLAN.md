@@ -141,6 +141,9 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - **Owner tests:** look up twice → count 2; star; edit; close and reopen the app → words still there.
 
 ### Stage 3: Flashcards
+- **One card per meaning and direction** (owner, 2027-01-02). Each card shows the short description of the use, so that cards for the same word can be told apart. The user can edit it, because Wiktionary's wording won't always make the distinction needed ("ir": away from the speaker and listener).
+- **Verbs in the infinitive** (owner, 2027-01-02): "fuimos" gives cards for *ir* and *ser*, not for "fuimos". History still records what was typed.
+- This replaces stage 2's single chosen meaning and one translation per word: a word needs a list of meanings to learn, each with its translation and description, and choosing allows more than one. Words already saved must be carried over, and so must old backup files.
 - ts-fsrs cards in both directions, Again/Hard/Good/Easy, cards due today.
 - Offline app shell, with an optional "Download whole dictionary for offline" button.
 - **Automated tests:** scheduling (due dates move correctly for each rating, reverse cards are independent, "Again" comes back soon).
@@ -152,12 +155,19 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - Missed words are recorded as "Again" on their card, so they come back into review.
 - **Automated tests:** accent-only mismatch detection and the effect of a miss on scheduling.
 
-### Stage 5: Finishing
+### Stage 5: Conjugation practice
+- An exercise of its own, apart from flashcards and quizzes: give the form for a verb, tense and person.
+- Especially irregular verbs. The app needs a way to tell which forms are irregular (for example by comparing with the regular pattern).
+- Forms come from the Wiktionary data already downloaded. Check that it covers every tense wanted before designing the screen.
+- Persons and tenses offered should follow the Spain / Latin America setting (*vosotros*).
+- **Automated tests:** irregular detection and answer checking.
+
+### Stage 6: Finishing
 - Complete English and Spanish interface text, accessibility checks (contrast, text size, screen-reader labels, one-handed reach), About/licences screen, README with setup instructions.
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-02, stage 2 complete, not yet deployed)
+## 10. Status (2027-01-02, stage 2 complete and deployed)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -194,8 +204,7 @@ Owner feedback (2027-01-01), done:
 - Owner tests passed on test APK `stage2-test-3` (2027-01-02). **Stage 2 complete.**
 
 Next:
-1. Deploy stage 2 (push to `main`) when the owner says so. The website still runs stage 1.
-2. Stage 3: flashcards. Decide first what the card front shows for a saved form such as "fuimos" (the form or "ir"), and how a saved translation with several meanings appears on a card.
+1. Stage 3: flashcards, as decided above (infinitives, one card per meaning).
 
 ## 11. Open items
 - WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.
@@ -203,6 +212,6 @@ Next:
 - The test APK's minimum is Android 8, but the app's JavaScript needs a recent WebView. Fine on phones that get Play Store updates; if an APK is ever offered, raise the minimum or set a Vite build target.
 - Confirm the exact Wiktionary licence wording before the first public release.
 - Custom domain: not requested. Using the default `github.io` address.
-- Form labels ("plural of ~") are English only. Translating the most common templates for the Spanish interface belongs in stage 5.
+- Form labels ("plural of ~") are English only. Translating the most common templates for the Spanish interface belongs in stage 6.
 - Tatoeba examples are matched by word, not meaning, so a few may sit under the wrong one and many meanings have none. Sorting them with a language model at build time is a possible later step.
 - Long entries (for example "ir", 10 senses) make a long page. Consider collapsing senses after the first few.
