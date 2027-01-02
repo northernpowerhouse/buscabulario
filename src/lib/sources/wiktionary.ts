@@ -55,11 +55,14 @@ function toSense(s: RawSense): Sense {
 
 export function createWiktionary(load: Loader): DictionarySource & { meta(): Promise<WiktionaryMeta> } {
   let metaPromise: Promise<{ meta: WiktionaryMeta; sets: Record<Lang, Set<string>> }> | undefined
-  const meta = () =>
-    (metaPromise ??= (load('wiktionary/meta.json') as Promise<WiktionaryMeta>).then((meta) => ({
+  const meta = () => {
+    metaPromise ??= (load('wiktionary/meta.json') as Promise<WiktionaryMeta>).then((meta) => ({
       meta,
       sets: { es: new Set(meta.es.shards), en: new Set(meta.en.shards) },
-    })))
+    }))
+    metaPromise.catch(() => (metaPromise = undefined))
+    return metaPromise
+  }
 
   async function shard(lang: Lang, key: string): Promise<Shard | null> {
     const { meta: m, sets } = await meta()

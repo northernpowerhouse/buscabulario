@@ -109,14 +109,15 @@ Scripts live in `data/`. Generated output goes to `public/data/`, and both it an
 
 ## 8. Data model on the device (stage 2)
 
-Built for sync and export later: records have random UUIDs, `createdAt`/`updatedAt` timestamps and a `schemaVersion`, and deletes are soft (`deletedAt`).
+Built for sync and export later: records have random UUIDs (meanings and cards have ids made from their contents), `createdAt`/`updatedAt` timestamps and a `schemaVersion`, and deletes are soft (`deletedAt`).
 
-- **words**: `id, key (direction + folded word, keeping ñ so that "año" and "ano" stay apart; unique), word, direction ('es-en' | 'en-es'), firstLookedUpAt, lastLookedUpAt, lookupCount, starred, chosenSense {source, entryRef, gloss}, translation (user-editable), note, source, found (bool)`
-- **cards** (added in stage 3): one per word per card direction (`forward` word→translation, `reverse` translation→word), holding the FSRS card state (`due, stability, difficulty, reps, lapses, state, last_review`).
-- **reviews** (added in stage 3): review log `{cardId, rating, reviewedAt, elapsed, scheduledDays, source: 'flashcard' | 'quiz'}`.
+- **words**: `id, key (direction + folded word, keeping ñ so that "año" and "ano" stay apart; unique), word (as typed), direction ('es-en' | 'en-es'), firstLookedUpAt, lastLookedUpAt, lookupCount, starred, meaningIds, note, source, found (bool)`
+- **meanings** (stage 3): one record per meaning to learn: `id, word (the base word: ir, not fuimos), pos, direction, source, gloss (the dictionary's wording), translation, description`. The last two can be edited. The `id` is built from direction, source, word, type and gloss, so "fuimos" and "ir" share one meaning and its cards, and two devices agree on it. Typed meanings have ids starting `own:`.
+- **cards** (stage 3): the FSRS state of one card, `<meaning id>:forward` (word → translation) or `:reverse`. A record exists only once the card has been reviewed; until then the card is new.
+- **reviews** (stage 3): review log `{cardId, rating, reviewedAt, elapsedDays, scheduledDays, source: 'flashcard' | 'quiz'}`.
 - **settings**: interface language, default direction, automatically add lookups to Study (default **off**). Study reminders come later. Language and direction are also copied to `localStorage` so the first screen is right before the database opens.
 - **Duplicate rule:** a lookup upserts on `key`. An existing entry gets `lookupCount += 1` and an updated `lastLookedUpAt`, never a new row.
-- **Saved words are kept in the word record itself** (the chosen meaning and translation), so flashcards never need the dictionary files and work offline.
+- **Everything a card shows is kept with the saved word** and its meanings, so flashcards never need the dictionary files and work offline.
 - **Backup:** a versioned JSON export/import of all tables. Restore merges by `id`, with the newest `updatedAt` winning.
 - **Protecting saved words:** the app asks for `navigator.storage.persist()`. Safari can delete the stored data of a site that isn't installed after 7 days without use, so the app asks iPhone users to "Add to Home Screen", and reminds everyone to back up.
 
@@ -140,14 +141,14 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - **Automated tests:** saving, duplicates (the same word twice → count 2), accent-folded duplicates, restore merge.
 - **Owner tests:** look up twice → count 2; star; edit; close and reopen the app → words still there.
 
-### Stage 3: Flashcards
+### Stage 3: Flashcards *(built 2027-01-02, waiting for the owner's tests)*
 - **One card per meaning and direction** (owner, 2027-01-02). Each card shows the short description of the use, so that cards for the same word can be told apart. The user can edit it, because Wiktionary's wording won't always make the distinction needed ("ir": away from the speaker and listener).
 - **Verbs in the infinitive** (owner, 2027-01-02): "fuimos" gives cards for *ir* and *ser*, not for "fuimos". History still records what was typed.
 - This replaces stage 2's single chosen meaning and one translation per word: a word needs a list of meanings to learn, each with its translation and description, and choosing allows more than one. Words already saved must be carried over, and so must old backup files.
 - ts-fsrs cards in both directions, Again/Hard/Good/Easy, cards due today.
 - Offline app shell, with an optional "Download whole dictionary for offline" button.
 - **Automated tests:** scheduling (due dates move correctly for each rating, reverse cards are independent, "Again" comes back soon).
-- **Owner tests:** review with flight mode on.
+- **Owner tests:** star "fuimos" and review its cards (*ir*, *ser*); choose, edit and add meanings; review with flight mode on; words saved in stage 2 are still there.
 
 ### Stage 4: Quizzes
 - Multiple choice (wrong options taken from the user's own words, then the dictionary) and typed answers.
@@ -167,7 +168,7 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-02, stage 2 complete and deployed)
+## 10. Status (2027-01-02, stage 3 built, not deployed yet)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -203,8 +204,19 @@ Owner feedback (2027-01-01), done:
 
 - Owner tests passed on test APK `stage2-test-3` (2027-01-02). **Stage 2 complete.**
 
+Stage 3, built:
+- **Meanings:** a looked-up word gets up to three, as before, now each with its own translation and description. The word's panel lists them for editing, and the dictionary list lets several be chosen. Meanings can also be typed.
+- **Words saved by stage 2** (`src/lib/saved/upgrade.ts`): the old text is split into meanings when the database or an old backup file is opened, which works offline. The first time the dictionary can be read, each is matched to its entry, which gives the infinitive ("went" → go). Lines the user had reworded are kept as typed.
+- **Cards** (`src/lib/saved/study.ts`): every meaning of a starred word, in both directions. If two cards would ask the same thing (*banco*: bank, bench) and the description doesn't tell them apart, the card says which answer isn't meant.
+- **Scheduling:** ts-fsrs with the FSRS-7 model (pinned), 90% retention, steps of 1 and 10 minutes, 10 minutes after a miss. `allowModelOverride` is off, because with it a missed card came back hours later instead of soon.
+- **Order:** cards being learned, then reviews, then new ones. The two sides of a card aren't shown one after the other if there is anything else. "Due today" means before midnight, including all new cards; there is no daily limit on new ones.
+- **Offline:** the service worker (vite-plugin-pwa) stores the app itself. Dictionary files are stored by `src/lib/sources/offline.ts`: each one used, or all of them with the button on the Words tab. Each data build has its own cache, because files of two builds don't fit together. A downloaded dictionary is used until the user updates it, and the app says when there is a newer one.
+- A new version of the app takes over once it has been closed, never in the middle of a review.
+- Tests: 60 in `npm test`; `scripts/smoke.mjs` also covers reviewing offline, the whole-dictionary download and a word saved by stage 2. On the emulator, all APK checks pass, including updating over the stage 2 APK with saved words.
+
 Next:
-1. Stage 3: flashcards, as decided above (infinitives, one card per meaning).
+1. Owner tests stage 3, then deploy it.
+2. Stage 4: quizzes.
 
 ## 11. Open items
 - WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.

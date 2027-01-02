@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { Result } from '../sources/types'
+import { meaningOf } from '../meanings'
 import { exportBackup, parseBackup, restoreBackup } from './backup'
 import { db } from './db'
-import { chooseMeaning, deleteWord, listWords, meaningOf, recordLookup, setNote, setStarred, setTranslation } from './words'
+import { addMeaning, deleteWord, editMeaning, listWords, meaningsOf, ownMeaning, recordLookup, removeMeaning, setNote, setStarred } from './words'
 
 const result = (word: string, gloss: string, translations: string[] = []): Result => ({
   source: 'wiktionary',
@@ -17,22 +18,24 @@ const result = (word: string, gloss: string, translations: string[] = []): Resul
 })
 const tree = [result('árbol', 'tree')]
 
-beforeEach(async () => {
-  await db.words.clear()
-  await db.settings.clear()
-})
+const clear = () => Promise.all(db.tables.map((t) => t.clear()))
+beforeEach(clear)
+
+/** The translations saved for the nth listed word. */
+const translations = async (n = 0) => (await meaningsOf((await listWords())[n])).map((m) => m.translation)
 
 describe('saving', () => {
   it('saves a lookup with its first meaning', async () => {
     await recordLookup('arbol', 'es-en', tree, { now: 10 })
     expect(await listWords()).toMatchObject([
-      { word: 'árbol', translation: 'tree', lookupCount: 1, firstLookedUpAt: 10, starred: false, found: true },
+      { word: 'árbol', lookupCount: 1, firstLookedUpAt: 10, starred: false, found: true },
     ])
+    expect(await translations()).toEqual(['tree'])
   })
 
   it('uses the Spanish word as the translation from English', async () => {
-    const saved = await recordLookup('computer', 'en-es', [result('computer', 'electronic device', ['ordenador'])])
-    expect(saved.translation).toBe('ordenador')
+    await recordLookup('computer', 'en-es', [result('computer', 'electronic device', ['ordenador'])])
+    expect(await translations()).toEqual(['ordenador'])
   })
 
   it('keeps an inflected form as it was typed', async () => {
@@ -67,28 +70,49 @@ describe('saving', () => {
     const { id } = await recordLookup('árbol', 'es-en', tree)
     await setStarred(id, true)
     await setNote(id, 'in the park')
-    await chooseMeaning(id, meaningOf(tree[0], { ...tree[0].senses[0], gloss: 'shaft' }, 'es-en', 'peninsular', false))
-    await setTranslation(id, 'a tree')
+    const shaft = meaningOf(tree[0], { ...tree[0].senses[0], gloss: 'shaft' }, 'es-en', 'peninsular')
+    await addMeaning(id, shaft)
+    await editMeaning(id, shaft, { translation: 'axle' })
     await recordLookup('árbol', 'es-en', tree)
-    expect(await listWords()).toMatchObject([
-      { starred: true, note: 'in the park', translation: 'a tree', chosenSense: { gloss: 'shaft' } },
-    ])
+    expect(await listWords()).toMatchObject([{ starred: true, note: 'in the park' }])
+    expect(await translations()).toEqual(['tree', 'axle'])
+  })
+
+  it('keeps the edits of a meaning that is dropped and chosen again', async () => {
+    const word = await recordLookup('árbol', 'es-en', tree)
+    const [m] = await meaningsOf(word)
+    await editMeaning(word.id, m, { description: 'the plant' })
+    await removeMeaning(word.id, m.id)
+    expect(await translations()).toEqual([])
+    await addMeaning(word.id, m)
+    expect(await meaningsOf((await listWords())[0])).toMatchObject([{ description: 'the plant' }])
+  })
+
+  it('shares a meaning between a form and its base word', async () => {
+    await recordLookup('árboles', 'es-en', tree)
+    const { id } = await recordLookup('árbol', 'es-en', tree)
+    expect(await db.meanings.count()).toBe(1)
+    await deleteWord(id)
+    expect(await translations()).toEqual(['tree'])
   })
 
   it('fills in a word that was not found before, without replacing a typed translation', async () => {
-    const { id } = await recordLookup('arbol', 'es-en', [])
-    await setTranslation(id, 'mine')
+    const word = await recordLookup('arbol', 'es-en', [])
+    await editMeaning(word.id, ownMeaning(word), { translation: 'mine' })
     await recordLookup('arbol', 'es-en', tree)
-    expect(await listWords()).toMatchObject([{ word: 'árbol', found: true, translation: 'mine' }])
+    expect(await listWords()).toMatchObject([{ word: 'árbol', found: true }])
+    expect(await translations()).toEqual(['mine'])
   })
 
   it('starts a deleted word afresh', async () => {
     const { id } = await recordLookup('árbol', 'es-en', tree)
     await setNote(id, 'old')
+    await editMeaning(id, (await meaningsOf((await listWords())[0]))[0], { translation: 'old' })
     await deleteWord(id)
     expect(await listWords()).toEqual([])
     await recordLookup('árbol', 'es-en', tree)
     expect(await listWords()).toMatchObject([{ id, lookupCount: 1, note: '' }])
+    expect(await translations()).toEqual(['tree'])
   })
 })
 
@@ -98,9 +122,10 @@ describe('backup', () => {
   it('restores into an empty app', async () => {
     await recordLookup('árbol', 'es-en', tree)
     const saved = await file()
-    await db.words.clear()
+    await clear()
     expect(await restoreBackup(parseBackup(saved))).toEqual({ added: 1, updated: 0 })
     expect(await listWords()).toMatchObject([{ word: 'árbol' }])
+    expect(await translations()).toEqual(['tree'])
   })
 
   it('keeps the newest change for each word', async () => {
@@ -118,7 +143,7 @@ describe('backup', () => {
   it('merges the same word saved under another id', async () => {
     await recordLookup('árbol', 'es-en', tree, { now: 1 })
     const other = parseBackup(await file())
-    await db.words.clear()
+    await clear()
     const { id } = await recordLookup('arbol', 'es-en', tree, { now: 2 })
     other.words[0].updatedAt = 3
     await restoreBackup(other)
@@ -133,6 +158,15 @@ describe('backup', () => {
     expect((await db.words.get(id))?.deletedAt).toBe(1)
   })
 
+  it('keeps a meaning that was deleted on one device but is used on the other', async () => {
+    await recordLookup('árboles', 'es-en', tree, { now: 1 })
+    const backup = parseBackup(await file())
+    backup.words = []
+    backup.meanings[0] = { ...backup.meanings[0], deletedAt: 2, updatedAt: 2 }
+    await restoreBackup(backup)
+    expect(await translations()).toEqual(['tree'])
+  })
+
   it('rejects other or damaged files without changing anything', async () => {
     await recordLookup('árbol', 'es-en', tree)
     const good = parseBackup(await file())
@@ -140,5 +174,7 @@ describe('backup', () => {
     expect(() => parseBackup('not json')).toThrow()
     expect(() => parseBackup(JSON.stringify({ ...good, words: [{ ...good.words[0], lookupCount: 'x' }] }))).toThrow()
     expect(() => parseBackup(JSON.stringify({ ...good, settings: [{ id: 'toString', value: 1, updatedAt: 1 }] }))).toThrow()
+    expect(() => parseBackup(JSON.stringify({ ...good, schemaVersion: 3 }))).toThrow()
+    expect(() => parseBackup(JSON.stringify({ ...good, cards: [{}] }))).toThrow()
   })
 })

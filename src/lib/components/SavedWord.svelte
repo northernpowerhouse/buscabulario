@@ -2,53 +2,47 @@
   import { liveQuery } from 'dexie'
   import { lookup } from '../dictionary'
   import { posLabel, t, ui } from '../i18n.svelte'
-  import { describe, preferRegion } from '../meanings'
-  import { db, type SavedWord } from '../saved/db'
+  import { line, meaningOf, preferRegion, type Meaning } from '../meanings'
+  import { db, type SavedMeaning, type SavedWord } from '../saved/db'
   import { settings } from '../saved/settings.svelte'
-  import { chooseMeaning, deleteWord, meaningOf, setNote, setStarred, setTranslation, type Meaning } from '../saved/words'
+  import { addMeaning, deleteWord, editMeaning, meaningsOf, ownMeaning, removeMeaning, setNote, setStarred } from '../saved/words'
 
   let { id, open = false }: { id: string; open?: boolean } = $props()
 
-  let word = $state<SavedWord>()
+  let word = $state.raw<SavedWord>()
+  let chosen = $state.raw<SavedMeaning[]>([])
   let expanded = $state(false)
-  // Raw: the chosen one is written to the database, which can't store a reactive proxy.
-  let meanings = $state.raw<(Meaning & { label: string; text: string; note: string })[]>()
+  let meanings = $state.raw<Meaning[]>()
   let meaningsError = $state(false)
   // The box being typed in shows its own text, so a slower database update can't move the cursor.
-  let typing = $state<{ field: 'translation' | 'note'; text: string } | null>(null)
+  let typing = $state<{ box: string; text: string } | null>(null)
   const w = $derived(word?.deletedAt === null ? word : undefined)
+  const other = $derived(w?.direction === 'es-en' ? 'en' : 'es')
+  // A word without any meaning shows an empty one, saved as soon as something is typed.
+  const editable = $derived<Meaning[]>(chosen.length || !w ? chosen : [ownMeaning(w)])
 
-  function type(field: 'translation' | 'note', text: string) {
-    typing = { field, text }
-    void (field === 'note' ? setNote : setTranslation)(id, text)
-  }
+  const shownText = (box: string, saved: string) => (typing?.box === box ? typing.text : saved)
 
   $effect(() => {
     expanded = open
-    const sub = liveQuery(() => db.words.get(id)).subscribe((w) => (word = w))
+    const sub = liveQuery(async () => {
+      const word = await db.words.get(id)
+      return { word, chosen: word ? await meaningsOf(word) : [] }
+    }).subscribe((v) => ({ word, chosen } = v))
     return () => sub.unsubscribe()
   })
 
   const date = (ms: number) => new Date(ms).toLocaleDateString(ui.lang, { day: 'numeric', month: 'short', year: 'numeric' })
-
-  const isChosen = (m: Meaning) =>
-    word?.chosenSense?.gloss === m.chosenSense.gloss &&
-    word.chosenSense.entryRef.word === m.chosenSense.entryRef.word &&
-    word.chosenSense.entryRef.pos === m.chosenSense.entryRef.pos
+  const heading = (m: Meaning) => (m.pos ? `${m.word} · ${posLabel(m.pos)}` : m.word)
+  const isChosen = (m: Meaning) => chosen.some((c) => c.id === m.id)
 
   async function loadMeanings(w: SavedWord) {
     meaningsError = false
     try {
       const region = settings.region
       const results = preferRegion(await lookup(w.word, w.direction), region)
-      const several = results.reduce((n, r) => n + r.senses.length, 0) > 1
-      meanings = results.flatMap((r) =>
-        r.senses.map((s) => ({
-          ...meaningOf(r, s, w.direction, region, several),
-          label: `${r.word} · ${posLabel(r.pos)}`,
-          ...(({ translation, note }) => ({ text: translation, note }))(describe(s, w.direction, region)),
-        })),
-      )
+      const all = results.flatMap((r) => r.senses.map((s) => meaningOf(r, s, w.direction, region)))
+      meanings = [...new Map(all.map((m) => [m.id, m])).values()]
     } catch {
       meaningsError = true
     }
@@ -71,7 +65,7 @@
       >
       <button type="button" class="summary" aria-expanded={expanded} onclick={() => (expanded = !expanded)}>
         <span class="title"><strong lang={w.direction.slice(0, 2)}>{w.word}</strong> <span class="count">×{w.lookupCount}</span></span>
-        <span class="translation">{w.translation || t('noTranslation')}</span>
+        <span class="translation">{chosen.filter((m) => m.translation).map((m) => line(m, w.word)).join('\n') || t('noTranslation')}</span>
         <span class="meta">{w.direction === 'es-en' ? t('dirEsEn') : t('dirEnEs')} · {date(w.lastLookedUpAt)}</span>
       </button>
       <span aria-hidden="true">{expanded ? '▴' : '▾'}</span>
@@ -79,25 +73,46 @@
 
     {#if expanded}
       <div class="body">
+        <h3>{t('meaningsToLearn')}</h3>
+        <p class="meta">{t('meaningsHint')}</p>
         <!-- Written on every keystroke: the app can be closed at any moment. -->
-        <label>
-          {w.found ? t('translationLabel') : t('typeTranslation')}
-          <textarea
-            rows="3"
-            value={typing?.field === 'translation' ? typing.text : w.translation}
-            oninput={(e) => type('translation', e.currentTarget.value)}
-            onblur={() => (typing = null)}
-          ></textarea>
-        </label>
-        <label>
-          {t('noteLabel')}
-          <textarea
-            rows="2"
-            value={typing?.field === 'note' ? typing.text : w.note}
-            oninput={(e) => type('note', e.currentTarget.value)}
-            onblur={() => (typing = null)}
-          ></textarea>
-        </label>
+        {#each editable as m (m.id)}
+          <fieldset>
+            <legend>{heading(m)}</legend>
+            <label>
+              {m.source ? t('translationLabel') : t('typeTranslation')}
+              <input
+                type="text"
+                lang={other}
+                autocapitalize="off"
+                value={shownText(`${m.id} translation`, m.translation)}
+                oninput={(e) => {
+                  typing = { box: `${m.id} translation`, text: e.currentTarget.value }
+                  void editMeaning(w.id, m, { translation: typing.text })
+                }}
+                onblur={() => (typing = null)}
+              />
+            </label>
+            <label>
+              {t('descriptionLabel')}
+              <textarea
+                rows="2"
+                value={shownText(`${m.id} description`, m.description)}
+                oninput={(e) => {
+                  typing = { box: `${m.id} description`, text: e.currentTarget.value }
+                  void editMeaning(w.id, m, { description: typing.text })
+                }}
+                onblur={() => (typing = null)}
+              ></textarea>
+            </label>
+            {#if chosen.length > 1}
+              <button type="button" class="remove" onclick={() => removeMeaning(w.id, m.id)}>{t('removeMeaning')}</button>
+            {/if}
+          </fieldset>
+        {/each}
+        {#if chosen.length}
+          <button type="button" class="add" onclick={() => addMeaning(w.id, ownMeaning(w, chosen[0]))}>+ {t('addOwnMeaning')}</button>
+        {/if}
 
         {#if w.found}
           <details ontoggle={(e) => e.currentTarget.open && loadMeanings(w)}>
@@ -108,12 +123,20 @@
               <p>{t('loading')}</p>
             {:else}
               <ul>
-                {#each meanings as m, i (i)}
+                {#each meanings as m (m.id)}
                   <li>
-                    <button type="button" class={['meaning', { on: isChosen(m) }]} aria-pressed={isChosen(m)} onclick={() => chooseMeaning(w.id, { chosenSense: m.chosenSense, translation: m.translation })}>
-                      <small>{m.label}</small>
-                      {m.text}
-                      {#if m.note}<span class="note">{m.note}</span>{/if}
+                    <button
+                      type="button"
+                      class={['meaning', { on: isChosen(m) }]}
+                      aria-pressed={isChosen(m)}
+                      onclick={() => (isChosen(m) ? removeMeaning(w.id, m.id) : addMeaning(w.id, m))}
+                    >
+                      <span aria-hidden="true">{isChosen(m) ? '☑' : '☐'}</span>
+                      <span>
+                        <small>{heading(m)}</small>
+                        {m.translation}
+                        {#if m.description}<span class="note">{m.description}</span>{/if}
+                      </span>
                     </button>
                   </li>
                 {/each}
@@ -121,6 +144,19 @@
             {/if}
           </details>
         {/if}
+
+        <label>
+          {t('noteLabel')}
+          <textarea
+            rows="2"
+            value={shownText('note', w.note)}
+            oninput={(e) => {
+              typing = { box: 'note', text: e.currentTarget.value }
+              void setNote(w.id, typing.text)
+            }}
+            onblur={() => (typing = null)}
+          ></textarea>
+        </label>
 
         <p class="meta">{t('history', { count: String(w.lookupCount), first: date(w.firstLookedUpAt) })}</p>
         <button type="button" class="delete" onclick={() => remove(w)}>{t('delete')}</button>
@@ -195,6 +231,32 @@
     font-weight: 600;
     margin-bottom: 0.6rem;
   }
+  h3 {
+    font-size: 1rem;
+    margin: 0;
+    color: var(--text-h);
+  }
+  h3 + .meta {
+    margin: 0 0 0.5rem;
+  }
+  fieldset {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin: 0 0 0.6rem;
+    padding: 0.3rem 0.7rem 0.6rem;
+  }
+  legend {
+    color: var(--muted);
+    padding: 0 0.3rem;
+  }
+  fieldset label {
+    margin-bottom: 0.4rem;
+  }
+  .remove,
+  .add {
+    font-size: 0.9rem;
+  }
+  input,
   textarea {
     display: block;
     width: 100%;
@@ -219,6 +281,8 @@
     margin: 0;
   }
   .meaning {
+    display: flex;
+    gap: 0.6rem;
     width: 100%;
     text-align: left;
     margin-bottom: 0.35rem;

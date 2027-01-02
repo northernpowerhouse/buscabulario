@@ -19,11 +19,14 @@ export const sentenceUrl = (id: number) => `https://tatoeba.org/en/sentences/sho
 /** Example sentences for a base word, or for one of its meanings ("go>ir"). */
 export function createTatoeba(load: Loader, maxShardLength: () => Promise<number>) {
   let sets: Promise<Record<Lang, Set<string>>> | undefined
-  const shards = () =>
-    (sets ??= (load('tatoeba/meta.json') as Promise<TatoebaMeta>).then((m) => ({
+  const shards = () => {
+    sets ??= (load('tatoeba/meta.json') as Promise<TatoebaMeta>).then((m) => ({
       es: new Set(m.es.shards),
       en: new Set(m.en.shards),
-    })))
+    }))
+    sets.catch(() => (sets = undefined))
+    return sets
+  }
 
   return async function examples(word: string, lang: Lang): Promise<Example[]> {
     const key = fold(word)

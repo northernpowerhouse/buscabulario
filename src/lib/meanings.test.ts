@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from 'vitest'
-import { defaultTranslation, preferRegion, splitGloss } from './meanings'
-import type { Result, Sense } from './sources/types'
+import { defaultMeanings, line, preferRegion, splitGloss, type Region } from './meanings'
+import type { Direction, Result, Sense } from './sources/types'
 
 const sense = (gloss: string, ...translations: [string, ...string[]][]): Sense => ({
   gloss,
@@ -23,13 +23,16 @@ const computer = [
   result('computer', sense('electronic device', ['computadora', 'Latin-America'], ['computador', 'Chile'], ['ordenador', 'Spain'])),
 ]
 
+const saved = (results: Result[], direction: Direction, region: Region = 'peninsular') =>
+  defaultMeanings(results, direction, region).map((m) => line(m, results[0].word))
+
 group('region', () => {
   it('puts the chosen variety first', () => {
     const words = (region: 'peninsular' | 'latam') => preferRegion(computer, region)[0].senses[0].translations.map((t) => t.word)
     expect(words('peninsular')).toEqual(['ordenador', 'computadora', 'computador'])
     expect(words('latam')).toEqual(['computadora', 'computador', 'ordenador'])
-    expect(defaultTranslation(preferRegion(computer, 'peninsular'), 'en-es', 'peninsular')).toBe('ordenador')
-    expect(defaultTranslation(preferRegion(computer, 'latam'), 'en-es', 'latam')).toBe('computadora')
+    expect(defaultMeanings(preferRegion(computer, 'peninsular'), 'en-es', 'peninsular')).toMatchObject([{ translation: 'ordenador' }])
+    expect(defaultMeanings(preferRegion(computer, 'latam'), 'en-es', 'latam')).toMatchObject([{ translation: 'computadora' }])
   })
 
   it('moves meanings of the other variety down', () => {
@@ -39,15 +42,24 @@ group('region', () => {
   })
 })
 
-group('saved translation', () => {
-  it('describes each meaning when there are several', () => {
+group('meanings first saved', () => {
+  it('describes each one', () => {
     const go = [result('go', sense('to move', ['ir']), sense('to become', ['hacerse'], ['ponerse']))]
-    expect(defaultTranslation(go, 'en-es', 'peninsular')).toBe('ir (to move)\nhacerse, ponerse (to become)')
+    expect(saved(go, 'en-es')).toEqual(['ir (to move)', 'hacerse, ponerse (to become)'])
   })
 
-  it('gives each base word of a form a line', () => {
-    const fuimos = [result('ir', sense('to go')), result('ser', sense('to be (essentially)'))]
-    expect(defaultTranslation(fuimos, 'es-en', 'peninsular')).toBe('ir: to go\nser: to be (essentially)')
+  it('belong to the base words of a form, which share the places', () => {
+    const fuimos = [result('ir', sense('to go'), sense('to suit'), sense('to lead')), result('ser', sense('to be (essentially)'))]
+    const meanings = defaultMeanings(fuimos, 'es-en', 'peninsular')
+    expect(meanings.map((m) => m.word)).toEqual(['ir', 'ser', 'ir'])
+    expect(line(meanings[1], 'fuimos')).toBe('ser: to be (essentially)')
+  })
+
+  it('keep the whole description, shortened only in lists', () => {
+    const long = `to move ${'on and '.repeat(20)}on`
+    const [m] = defaultMeanings([result('go', sense(long, ['ir']))], 'en-es', 'peninsular')
+    expect(m.description).toBe(long)
+    expect(line(m, 'go').length).toBeLessThan(75)
   })
 
   it('splits the note off a Spanish word’s meaning', () => {

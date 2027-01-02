@@ -2,7 +2,7 @@
 
 A free, open-source Spanish–English dictionary that keeps every word you look up and turns them into flashcards and quizzes. It runs entirely in the browser, with no accounts, no tracking and no server.
 
-**Status:** stage 2 (saving) of 6. See [docs/BRIEF.md](docs/BRIEF.md) for what the app is for and [docs/PLAN.md](docs/PLAN.md) for how it's built.
+**Status:** stage 3 (flashcards) of 6. See [docs/BRIEF.md](docs/BRIEF.md) for what the app is for and [docs/PLAN.md](docs/PLAN.md) for how it's built.
 
 ## Features so far
 
@@ -12,7 +12,9 @@ A free, open-source Spanish–English dictionary that keeps every word you look 
 - Word type, gender, regional labels and examples
 - Example sentences from Tatoeba, credited to their authors
 - An "Open in WordReference" link for every search
-- Every search is saved, once per word, with a count; star words, pick the meaning to learn, edit the translation and add notes
+- Every search is saved, once per word, with a count; star words, pick the meanings to learn, edit them and add notes
+- Flashcards for starred words, one per meaning and direction, with verbs in the infinitive, scheduled by [FSRS](https://github.com/open-spaced-repetition/ts-fsrs)
+- Installable; flashcards work offline, and the whole dictionary can be downloaded to look words up offline too
 - Words stay on your device, with backup and restore to a file
 - English and Spanish interface
 

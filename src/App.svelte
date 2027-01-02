@@ -1,5 +1,6 @@
 <script lang="ts">
   import LookUp from './lib/components/LookUp.svelte'
+  import Study from './lib/components/Study.svelte'
   import Words from './lib/components/Words.svelte'
   import { t, ui } from './lib/i18n.svelte'
   import { saveUiLang } from './lib/saved/settings.svelte'
@@ -28,7 +29,7 @@
   {#if tab === 'words'}
     <Words />
   {:else if tab === 'study'}
-    <p class="placeholder">{t('studyPlaceholder')}<br />{t('comingSoon')}</p>
+    <Study />
   {/if}
 </main>
 
@@ -72,11 +73,6 @@
     max-width: 40rem;
     margin: 0 auto;
     padding: 0 1rem calc(5rem + env(safe-area-inset-bottom));
-  }
-  .placeholder {
-    text-align: center;
-    color: var(--muted);
-    margin-top: 3rem;
   }
   .tabs {
     position: fixed;

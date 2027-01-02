@@ -63,3 +63,15 @@ export interface DictionarySource {
   name: string
   lookup(query: string, direction: Direction): Promise<Result[]>
 }
+
+/** The meta files of both data sets, as far as listing their files goes. */
+export type Versions = [wiktionary: Record<Lang, { shards: string[] }>, tatoeba: Record<Lang, { shards: string[] }>]
+
+/** Every data file except the meta files. */
+export function shardPaths([wiktionary, tatoeba]: Versions): string[] {
+  return (['es', 'en'] as const).flatMap((lang) => [
+    `wiktionary/labels-${lang}.json`,
+    ...wiktionary[lang].shards.map((s) => `wiktionary/${lang}/${s}.json`),
+    ...tatoeba[lang].shards.map((s) => `tatoeba/${lang}/${s}.json`),
+  ])
+}

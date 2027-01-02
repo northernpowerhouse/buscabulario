@@ -1,12 +1,15 @@
 <script lang="ts">
   import { liveQuery } from 'dexie'
+  import { lookup } from '../dictionary'
   import { t } from '../i18n.svelte'
   import { exportBackup, parseBackup, restoreBackup } from '../saved/backup'
   import type { Region } from '../meanings'
   import type { SavedWord } from '../saved/db'
   import { saveFile } from '../saved/saveFile'
   import { loadSettings, saveAutoStudy, saveRegion, settings } from '../saved/settings.svelte'
+  import { linkMeanings } from '../saved/upgrade'
   import { listWords } from '../saved/words'
+  import OfflineDictionary from './OfflineDictionary.svelte'
   import SavedWordCard from './SavedWord.svelte'
 
   let words = $state<SavedWord[]>()
@@ -35,6 +38,7 @@
     try {
       const { added, updated } = await restoreBackup(parseBackup(await file.text()))
       await loadSettings()
+      void linkMeanings(lookup)
       message = t('restored', { added: String(added), updated: String(updated) })
     } catch {
       message = t('restoreFailed')
@@ -82,6 +86,8 @@
   </div>
   <p aria-live="polite">{message}</p>
 </section>
+
+<OfflineDictionary />
 
 <style>
   .filter {

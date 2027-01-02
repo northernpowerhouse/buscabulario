@@ -52,32 +52,57 @@ export function describe(sense: Sense, direction: Direction, region: Region): { 
   return { translation: words.map((t) => t.word).join(', '), note: sense.gloss }
 }
 
-const MAX_NOTE = 60
-const MAX_LINES = 3
-
-export function line(translation: string, note: string): string {
-  // Brackets inside the note are detail the saved line can do without.
-  const plain = note.replace(/\s*\([^()]*\)/g, '') || note
-  const short = plain.length > MAX_NOTE ? `${plain.slice(0, MAX_NOTE).replace(/\s+\S*$/, '')}…` : plain
-  return short ? `${translation} (${short})` : translation
+/** One meaning to learn. It belongs to the base word: "ir", never "fuimos". */
+export interface Meaning {
+  id: string
+  word: string
+  pos: string
+  direction: Direction
+  /** Empty for a meaning the user typed. */
+  source: string
+  /** The dictionary's own wording, which identifies the meaning; empty for a typed one. */
+  gloss: string
+  translation: string
+  /** Which use it is, to tell apart cards for the same word. */
+  description: string
 }
 
-/**
- * The translation first saved for a word: just the word when there is only one answer,
- * otherwise up to three, one per line, each with its use.
- */
-export function defaultTranslation(results: Result[], direction: Direction, region: Region): string {
-  // The base words of a form ("fuimos" → ir, ser) rank equally and each needs a line.
+export const meaningId = (m: Pick<Meaning, 'direction' | 'source' | 'word' | 'pos' | 'gloss'>) =>
+  [m.direction, m.source, m.word, m.pos, m.gloss].join('|')
+
+export function meaningOf(result: Result, sense: Sense, direction: Direction, region: Region): Meaning {
+  const { translation, note } = describe(sense, direction, region)
+  const of = { direction, source: result.source, word: result.word, pos: result.pos, gloss: sense.gloss }
+  return { ...of, id: meaningId(of), translation, description: note }
+}
+
+const MAX_NOTE = 60
+const MAX_MEANINGS = 3
+
+export function shorten(note: string): string {
+  // Brackets inside the note are detail a short line can do without.
+  const plain = note.replace(/\s*\([^()]*\)/g, '') || note
+  return plain.length > MAX_NOTE ? `${plain.slice(0, MAX_NOTE).replace(/\s+\S*$/, '')}…` : plain
+}
+
+/** One line for lists: "ir: to go (away from the speaker)", naming the base word when it isn't the saved one. */
+export function line(m: Meaning, savedWord: string): string {
+  const note = shorten(m.description)
+  return `${m.word === savedWord ? '' : `${m.word}: `}${m.translation}${note ? ` (${note})` : ''}`
+}
+
+/** The meanings first saved for a word: up to three, sharing the places between its base words. */
+export function defaultMeanings(results: Result[], direction: Direction, region: Region): Meaning[] {
+  // The base words of a form ("fuimos" → ir, ser) rank equally and each needs a place.
   const top = results.filter((r) => r.rank === results[0].rank && r.senses.length)
-  const several = new Set(top.map((r) => r.word)).size > 1
-  const lines = new Map<string, string>()
-  for (let i = 0; lines.size < MAX_LINES && top.some((r) => r.senses[i]); i++) {
+  const chosen = new Map<string, Meaning>()
+  for (let i = 0; chosen.size < MAX_MEANINGS && top.some((r) => r.senses[i]); i++) {
     for (const r of top) {
-      if (!r.senses[i] || lines.size === MAX_LINES) continue
-      const { translation, note } = describe(r.senses[i], direction, region)
-      const name = several ? `${r.word}: ${translation}` : translation
-      if (!lines.has(name)) lines.set(name, line(name, note))
+      if (!r.senses[i] || chosen.size === MAX_MEANINGS) continue
+      const m = meaningOf(r, r.senses[i], direction, region)
+      const answer = `${m.word}|${m.translation}`
+      if (!chosen.has(answer)) chosen.set(answer, m)
     }
   }
-  return lines.size === 1 ? [...lines.keys()][0] : [...lines.values()].join('\n')
+  return [...chosen.values()]
 }
