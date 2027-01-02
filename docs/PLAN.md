@@ -132,7 +132,7 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - English/Spanish interface text from the start.
 - **Owner tests:** fuimos, arbol, coche, ordenador, casas, an English word ("computer", "went"), a nonsense word, and the WordReference button in both directions.
 
-### Stage 2: Saving *(built 2027-01-01, waiting for the owner's tests)*
+### Stage 2: Saving *(complete 2027-01-02)*
 - Automatic History on submit, with the duplicate rule, lookup count and dates.
 - Star to Study, the automatically-add-to-Study setting, choosing a meaning, editing the translation, notes, deleting.
 - Typed translation for words that weren't found.
@@ -157,7 +157,7 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-01, stage 2 built, not yet deployed)
+## 10. Status (2027-01-02, stage 2 complete, not yet deployed)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -191,9 +191,11 @@ Owner feedback (2027-01-01), done:
 - Tatoeba examples sit under the meaning they illustrate (keys like `go>ir`, built by `build_tatoeba.py`). Accents must match, future "going to" / "ir a" is ignored, and very common words only get examples for their main meaning, so many meanings have none. The mixed list is shown only for words with one meaning.
 - Fixed (2027-01-02): only the first Wiktionary entry of each word type was shown, so "bank" lost its river meaning. Each entry is now its own card.
 
+- Owner tests passed on test APK `stage2-test-3` (2027-01-02). **Stage 2 complete.**
+
 Next:
-1. Deploy stage 2 (push to `main`), then the owner's tests.
-2. Stage 3: flashcards. Decide what the card front shows for a saved form such as "fuimos" (the form or "ir").
+1. Deploy stage 2 (push to `main`) when the owner says so. The website still runs stage 1.
+2. Stage 3: flashcards. Decide first what the card front shows for a saved form such as "fuimos" (the form or "ir"), and how a saved translation with several meanings appears on a card.
 
 ## 11. Open items
 - WordReference API: waiting for their reply. If they grant access, update the brief and add a source module, plus a proxy if a key is needed.
@@ -202,4 +204,5 @@ Next:
 - Confirm the exact Wiktionary licence wording before the first public release.
 - Custom domain: not requested. Using the default `github.io` address.
 - Form labels ("plural of ~") are English only. Translating the most common templates for the Spanish interface belongs in stage 5.
+- Tatoeba examples are matched by word, not meaning, so a few may sit under the wrong one and many meanings have none. Sorting them with a language model at build time is a possible later step.
 - Long entries (for example "ir", 10 senses) make a long page. Consider collapsing senses after the first few.
