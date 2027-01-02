@@ -19,6 +19,7 @@ function fakeCaches(): CacheStorage {
 
 const BASE = 'https://example.org/data/'
 let online: boolean
+let flaky: { path?: string; failures: number }
 let files: Record<string, unknown>
 let requests: string[]
 let caches: CacheStorage
@@ -34,16 +35,18 @@ const publish = (build: string) => {
 const fetchFile = (async (url: string) => {
   const path = url.slice(BASE.length)
   if (!online) throw new TypeError('offline')
+  if (path === flaky.path && flaky.failures-- > 0) throw new TypeError('connection reset')
   requests.push(path)
   return path in files ? new Response(JSON.stringify(files[path])) : new Response('', { status: 404 })
 }) as typeof fetch
 
 /** A store as it is after opening the app. */
-const open = () => createOfflineStore(BASE, caches, fetchFile)
+const open = () => createOfflineStore(BASE, caches, fetchFile, [0, 0])
 const word = 'wiktionary/es/ca.json'
 
 beforeEach(() => {
   online = true
+  flaky = { failures: 0 }
   requests = []
   caches = fakeCaches()
   publish('one')
@@ -87,6 +90,12 @@ describe('offline dictionary', () => {
     const store = open()
     expect(await store.state()).toEqual({ complete: true, outdated: false })
     for (const path of Object.keys(files)) await store.load(path)
+  })
+
+  it('tries a failed file again', async () => {
+    flaky = { path: word, failures: 2 }
+    await open().download(() => {})
+    expect((await open().state()).complete).toBe(true)
   })
 
   it('uses a downloaded build until it is updated', async () => {

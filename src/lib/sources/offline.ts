@@ -6,6 +6,7 @@ const PREFIX = 'dictionary-'
 const COMPLETE = 'complete'
 const METAS = ['wiktionary/meta.json', 'tatoeba/meta.json']
 const PARALLEL = 8
+const RETRY_AFTER = [1000, 3000, 9000]
 
 interface Build {
   cache: Cache
@@ -14,13 +15,25 @@ interface Build {
 }
 
 /** Loads dictionary files, keeping each one for offline use, and can download them all. */
-export function createOfflineStore(base: string, caches: CacheStorage, fetchFile: typeof fetch = fetch) {
+export function createOfflineStore(base: string, caches: CacheStorage, fetchFile: typeof fetch = fetch, retryAfter = RETRY_AFTER) {
   let build: Promise<Build> | undefined
 
   async function get(path: string, init?: RequestInit): Promise<Response> {
     const r = await fetchFile(base + path, init)
     if (!r.ok) throw new Error(`${r.status} ${path}`)
     return r
+  }
+
+  /** For the full download: among thousands of files, one is likely to fail now and then. */
+  async function getWithRetries(path: string): Promise<Response> {
+    for (const wait of retryAfter) {
+      try {
+        return await get(path, { cache: 'no-cache' })
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, wait))
+      }
+    }
+    return get(path, { cache: 'no-cache' })
   }
 
   async function published(): Promise<{ name: string; metas: string[] }> {
@@ -97,7 +110,7 @@ export function createOfflineStore(base: string, caches: CacheStorage, fetchFile
     const worker = async () => {
       for (let path = queue.pop(); path; path = queue.pop()) {
         if (!(await b.cache.match(base + path))) {
-          await b.cache.put(base + path, await get(path, { cache: 'no-cache' }))
+          await b.cache.put(base + path, await getWithRetries(path))
         }
         onProgress(++done, paths.length)
       }

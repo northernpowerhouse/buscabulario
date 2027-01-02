@@ -212,7 +212,8 @@ Stage 3, built:
 - **Order:** cards being learned, then reviews, then new ones. The two sides of a card aren't shown one after the other if there is anything else. "Due today" means before midnight, including all new cards; there is no daily limit on new ones.
 - **Offline:** the service worker (vite-plugin-pwa) stores the app itself. Dictionary files are stored by `src/lib/sources/offline.ts`: each one used, or all of them with the button on the Words tab. Each data build has its own cache, because files of two builds don't fit together. A downloaded dictionary is used until the user updates it, and the app says when there is a newer one.
 - A new version of the app takes over once it has been closed, never in the middle of a review.
-- Tests: 60 in `npm test`; `scripts/smoke.mjs` also covers reviewing offline, the whole-dictionary download and a word saved by stage 2. On the emulator, all APK checks pass, including updating over the stage 2 APK with saved words.
+- Live site checked 2027-01-02. The whole-dictionary download takes about a minute and a half. The first attempt stopped on a single failed request, so each file is now tried up to four times.
+- Tests: 61 in `npm test`; `scripts/smoke.mjs` also covers reviewing offline, the whole-dictionary download and a word saved by stage 2. On the emulator, all APK checks pass, including updating over the stage 2 APK with saved words.
 
 Next:
 1. Owner confirms the stage 3 tests (test APK `stage3-test-1`, or the live site).
