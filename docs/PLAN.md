@@ -141,7 +141,7 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - **Automated tests:** saving, duplicates (the same word twice → count 2), accent-folded duplicates, restore merge.
 - **Owner tests:** look up twice → count 2; star; edit; close and reopen the app → words still there.
 
-### Stage 3: Flashcards *(built 2027-01-02, waiting for the owner's tests)*
+### Stage 3: Flashcards *(deployed 2027-01-02, owner's tests not confirmed yet)*
 - **One card per meaning and direction** (owner, 2027-01-02). Each card shows the short description of the use, so that cards for the same word can be told apart. The user can edit it, because Wiktionary's wording won't always make the distinction needed ("ir": away from the speaker and listener).
 - **Verbs in the infinitive** (owner, 2027-01-02): "fuimos" gives cards for *ir* and *ser*, not for "fuimos". History still records what was typed.
 - This replaces stage 2's single chosen meaning and one translation per word: a word needs a list of meanings to learn, each with its translation and description, and choosing allows more than one. Words already saved must be carried over, and so must old backup files.
@@ -168,7 +168,7 @@ Each stage ends with plain-language test steps for the owner, a deploy to GitHub
 - Testing on real devices: Android Chrome, iPhone Safari (installed to the Home Screen), a desktop browser.
 - Go through the "Done when" list ([BRIEF.md §12](BRIEF.md#12-done-when)).
 
-## 10. Status (2027-01-02, stage 3 built, not deployed yet)
+## 10. Status (2027-01-02, stage 3 deployed)
 
 Done:
 - Source terms reviewed; stack, licence and hosting approved; name chosen; `gh` is logged in as `northernpowerhouse`.
@@ -215,7 +215,7 @@ Stage 3, built:
 - Tests: 60 in `npm test`; `scripts/smoke.mjs` also covers reviewing offline, the whole-dictionary download and a word saved by stage 2. On the emulator, all APK checks pass, including updating over the stage 2 APK with saved words.
 
 Next:
-1. Owner tests stage 3, then deploy it.
+1. Owner confirms the stage 3 tests (test APK `stage3-test-1`, or the live site).
 2. Stage 4: quizzes.
 
 ## 11. Open items
