@@ -79,9 +79,11 @@ export function createWiktionary(load: Loader): DictionarySource & { meta(): Pro
     if (!home) return []
 
     const results = new Map<string, Result>()
-    const add = (e: RawEntry, rank: number) => {
+    // A word can have several entries of one type ("bank": money, river), so its place in the
+    // file is part of what identifies it.
+    const add = (e: RawEntry, place: number, rank: number) => {
       if (e.p === 'name') rank += RANK_NAME_PENALTY
-      const id = `${e.w}|${e.p}`
+      const id = `${e.w}|${e.p}|${place}`
       const existing = results.get(id)
       if (existing) {
         existing.rank = Math.min(existing.rank, rank)
@@ -102,8 +104,8 @@ export function createWiktionary(load: Loader): DictionarySource & { meta(): Pro
       return r
     }
 
-    for (const e of home.e[key] ?? []) {
-      add(e, e.w === q ? RANK_EXACT : e.w.toLowerCase() === lower ? RANK_CASE : RANK_ACCENT)
+    for (const [place, e] of (home.e[key] ?? []).entries()) {
+      add(e, place, e.w === q ? RANK_EXACT : e.w.toLowerCase() === lower ? RANK_CASE : RANK_ACCENT)
     }
 
     const forms = home.f[key] ?? []
@@ -120,7 +122,7 @@ export function createWiktionary(load: Loader): DictionarySource & { meta(): Pro
         const samePos = exact.filter((e) => e.p === pos)
         const rank = form === lower ? RANK_FORM : RANK_FORM_ACCENT
         for (const e of samePos.length ? samePos : exact) {
-          const r = add(e, rank)
+          const r = add(e, candidates.indexOf(e), rank)
           const text = template.replace('~', lemma)
           if (!r.via.some((v) => v.form === form && v.label === text)) r.via.push({ form, label: text })
         }

@@ -25,6 +25,7 @@ const files: Record<string, unknown> = {
     e: {
       casa: [{ w: 'casa', p: 'noun', gen: 'f', s: [{ g: 'house' }] }],
       casar: [{ w: 'casar', p: 'verb', s: [{ g: 'to marry', t: ['transitive'] }] }],
+      cara: [{ w: 'cara', p: 'noun', gen: 'f', s: [{ g: 'face' }] }, { w: 'cara', p: 'noun', gen: 'f', s: [{ g: 'side' }] }],
       casas: [{ w: 'Casas', p: 'name', s: [{ g: 'a surname' }] }],
     },
     f: { casas: [['casa', 0], ['casar', 2]] },
@@ -76,6 +77,11 @@ describe('lookup', () => {
   it('adds Tatoeba sentences to the base word', async () => {
     const [r] = await lookup('casas', 'es-en')
     expect(r.examples[0]).toMatchObject({ text: 'Mi casa es tu casa.', author: 'ana', translationAuthor: 'ben' })
+  })
+
+  it('keeps every entry of a word, even of the same type', async () => {
+    const results = await lookup('cara', 'es-en')
+    expect(results.map((r) => r.senses[0].gloss)).toEqual(['face', 'side'])
   })
 
   it('adds sentences to the meaning they illustrate', async () => {

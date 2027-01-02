@@ -112,7 +112,7 @@
       <p>{t('notFoundHint')}</p>
     </div>
   {:else}
-    {#each shown as result (result.word + result.pos)}
+    {#each shown as result, i (i)}
       <ResultCard {result} direction={searched.direction} />
     {/each}
   {/if}

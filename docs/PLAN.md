@@ -189,6 +189,7 @@ Owner feedback (2027-01-01), done:
 - A setting chooses Spain (default) or Latin American Spanish first.
 - English meanings are ordered by how many of their Spanish words are defined back as the English word, so "went" leads with "ir". Wiktionary still has far fewer meanings than WordReference.
 - Tatoeba examples sit under the meaning they illustrate (keys like `go>ir`, built by `build_tatoeba.py`). Accents must match, future "going to" / "ir a" is ignored, and very common words only get examples for their main meaning, so many meanings have none. The mixed list is shown only for words with one meaning.
+- Fixed (2027-01-02): only the first Wiktionary entry of each word type was shown, so "bank" lost its river meaning. Each entry is now its own card.
 
 Next:
 1. Deploy stage 2 (push to `main`), then the owner's tests.
