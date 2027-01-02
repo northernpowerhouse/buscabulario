@@ -8,6 +8,7 @@ interface RawSense {
   t?: string[]
   x?: [string, string][]
   tr?: [string, string[]][]
+  r?: 1
 }
 interface RawEntry {
   w: string
@@ -50,6 +51,7 @@ function toSense(s: RawSense): Sense {
     tags: s.t ?? [],
     examples: s.x ?? [],
     translations: (s.tr ?? []).map(([word, tags]) => ({ word, tags })),
+    linked: s.r === 1,
   }
 }
 

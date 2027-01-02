@@ -21,10 +21,10 @@ const senseRank = (s: Sense, region: Region) => {
   const best = s.translations.length
     ? Math.min(...s.translations.map((t) => regionRank(t.tags, region)))
     : regionRank(s.tags, region)
-  return best === 3 ? 1 : 0
+  return (s.linked ? 2 : 0) + (best === 3 ? 1 : 0)
 }
 
-/** Puts the chosen variety's words first, and meanings only used in the other one last. */
+/** Puts the chosen variety's words first, and meanings only used in the other one after the rest. */
 export function preferRegion(results: Result[], region: Region): Result[] {
   const byRegion = (a: Translation, b: Translation) => regionRank(a.tags, region) - regionRank(b.tags, region)
   return results.map((r) => ({
@@ -94,7 +94,9 @@ export function line(m: Meaning, savedWord: string): string {
 /** The meanings first saved for a word: up to three, sharing the places between its base words. */
 export function defaultMeanings(results: Result[], direction: Direction, region: Region): Meaning[] {
   // The base words of a form ("fuimos" → ir, ser) rank equally and each needs a place.
-  const top = results.filter((r) => r.rank === results[0].rank && r.senses.length)
+  const first = results.filter((r) => r.rank === results[0].rank && r.senses.length)
+  const own = first.map((r) => ({ ...r, senses: r.senses.filter((s) => !s.linked) })).filter((r) => r.senses.length)
+  const top = own.length ? own : first
   const chosen = new Map<string, Meaning>()
   for (let i = 0; chosen.size < MAX_MEANINGS && top.some((r) => r.senses[i]); i++) {
     for (const r of top) {

@@ -55,6 +55,12 @@ group('meanings first saved', () => {
     expect(line(meanings[1], 'fuimos')).toBe('ser: to be (essentially)')
   })
 
+  it('leave out linked ones, unless there is nothing else', () => {
+    const linked = { ...sense('place (home)'), linked: true }
+    expect(saved([result('casa', linked, sense('house'))], 'es-en')).toEqual(['house'])
+    expect(saved([result('casa', linked)], 'es-en')).toEqual(['place (home)'])
+  })
+
   it('keep the whole description, shortened only in lists', () => {
     const long = `to move ${'on and '.repeat(20)}on`
     const [m] = defaultMeanings([result('go', sense(long, ['ir']))], 'en-es', 'peninsular')

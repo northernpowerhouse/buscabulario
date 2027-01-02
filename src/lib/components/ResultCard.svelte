@@ -9,12 +9,20 @@
 
   let { result, direction }: { result: Result; direction: Direction } = $props()
 
+  const FIRST_SHOWN = 8
+  let all = $state(false)
+  // Hiding just one or two would save nothing.
+  const shown = $derived(all || result.senses.length <= FIRST_SHOWN + 2 ? result.senses : result.senses.slice(0, FIRST_SHOWN))
+
   const genderKey = { m: 'gender_m', f: 'gender_f', mf: 'gender_mf' } as const
   const lang = $derived(sourceLang(direction))
   const other = $derived(lang === 'es' ? 'en' : 'es')
   // A mixed list says nothing about which meaning is which, so it's only for single-meaning words.
+  const placed = $derived(new Set(result.senses.flatMap((s) => s.sentences ?? []).map((s) => s.id)))
   const general = $derived(
-    result.senses.length === 1 && !result.senses[0].sentences?.length ? result.examples : [],
+    result.senses.filter((s) => !s.linked).length <= 1 && !result.senses[0].sentences?.length
+      ? result.examples.filter((ex) => !placed.has(ex.id))
+      : [],
   )
   const usesTatoeba = $derived(general.length > 0 || result.senses.some((s) => s.sentences?.length))
 </script>
@@ -47,7 +55,7 @@
   {/each}
 
   <ol class="senses">
-    {#each result.senses as sense, i (i)}
+    {#each shown as sense, i (i)}
       {const d = $derived(describe(sense, direction, settings.region))}
       <li>
         <div class="use" lang="en">{d.note}</div>
@@ -71,6 +79,11 @@
       </li>
     {/each}
   </ol>
+  {#if shown.length < result.senses.length}
+    <button type="button" class="more" onclick={() => (all = true)}>
+      {t('moreMeanings', { n: String(result.senses.length - shown.length) })}
+    </button>
+  {/if}
 
   {#if general.length}
     <section class="tatoeba">
@@ -132,6 +145,9 @@
     column-gap: 0.75rem;
     border-top: 1px solid var(--border);
     padding: 0.45rem 0;
+  }
+  .more {
+    width: 100%;
   }
   .use {
     color: var(--muted);

@@ -24,6 +24,8 @@ export interface Sense {
   examples: [string, string][]
   /** English→Spanish only: the Spanish words for this meaning. */
   translations: Translation[]
+  /** Found through the entry of the translation; less usual than the word's own meanings. */
+  linked?: boolean
   /** Tatoeba sentences using the word in this meaning. */
   sentences?: Example[]
 }

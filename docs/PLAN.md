@@ -46,7 +46,7 @@ This document records **how** the app is being built: the agreed methods, decisi
 | Gender | masculine/feminine labels on senses, and in headers such as "árbol m (plural árboles)" |
 | English→Spanish | streamed from the English dictionary (3.4 GB) keeping only Spanish translations: 68,791 English words, grouped by meaning, with regional labels ("computer" → ordenador [Spain], computadora [Latin America]) |
 | English verb forms | form links ("went" → go) are kept by `data/filter_english.py` |
-| Size (as built) | **about 16.6 MB compressed**: Wiktionary Spanish 7.7 MB (about 60% of it forms), English 3.7 MB, form labels 0.1 MB, Tatoeba 5.1 MB. 2,205 Wiktionary files + 1,376 Tatoeba files; largest file about 67 KB compressed |
+| Size (as built 2027-01-02, whole dictionary) | **about 23 MB compressed**, 94 MB unpacked, in about 4,600 files. It was 16.6 MB before the caps were lifted and the halves cross-linked (§4) |
 
 **Result: no server is needed.** The whole dictionary can be static files that the app downloads and keeps.
 
@@ -72,11 +72,13 @@ data/build_tatoeba.py    → public/data/tatoeba/     │        sources/wordref
 Scripts live in `data/`. Generated output goes to `public/data/`, and both it and `data/raw/` are git-ignored.
 
 1. `data/fetch.sh`: downloads the Wiktionary Spanish JSONL, streams English Wiktionary through `filter_english.py`, and downloads the Tatoeba exports (`spa_sentences_detailed`, `eng_sentences_detailed`, `spa-eng_links`). Files already present are skipped, and any failure stops the script.
-2. `data/build_wiktionary.py` (about 50 s):
+2. `data/build_wiktionary.py` (about a minute and a half):
    - **Folding rule** (shared with the app): lowercase, Unicode NFD, remove combining marks. So "árbol" and "arbol" fold to the same key. "año" and "ano" also share a key, so exact accent matches are ranked first.
    - Senses that only point to another word (`form_of` / `alt_of`) go into the **forms index** and are not shown as meanings. A form is kept only if its base word has an entry (so obsolete spellings of forms, such as "fuymos", are dropped). Each row is `[lemma, label, form?]`: `label` indexes `labels-<lang>.json`, a list of templates such as `"plural of ~"` (9k Spanish, 4k English), and `form` is left out when it equals the folded key. The templates can be translated for the Spanish interface later.
-   - Senses with definitions become entries: `{w, p (part of speech), gen (m/f/mf), s: [{g: gloss, t: kept tags, x: [[es, en]]}]}`, with up to 10 senses and 2 short examples each. The kept tags are regions, register (colloquial, vulgar, formal...), transitivity, dated/archaic/rare, and gender only where senses differ (otherwise `gen` says it).
-   - English: the same folding and files. Senses are `{g: meaning, tr: [[spanish, tags]]}`, with up to 8 translations per meaning. **Spain-labelled translations sort first**, then unlabelled, then other regions.
+   - Senses with definitions become entries: `{w, p (part of speech), gen (m/f/mf), s: [{g: gloss, t: kept tags, x: [[es, en]]}]}` with every sense Wiktionary has, and its examples of up to 140 characters. An abbreviation or variant leads to the full word, or is shown itself when that has no entry. The kept tags are regions, register (colloquial, vulgar, formal...), transitivity, dated/archaic/rare, and gender only where senses differ (otherwise `gen` says it).
+   - English: the same folding and files. Senses are `{g: meaning, tr: [[spanish, tags]]}`, with every translation. **Spain-labelled translations sort first**, then unlabelled, then other regions.
+   - **Cross-linking** (`cross_link`, 2027-01-02): each half of Wiktionary only knows its own pages. "actually" listed two Spanish words, while *en realidad*, *realmente* and *de hecho* are defined as "actually" on theirs. Meanings found that way are added in both directions, marked `r` and placed after the word's own, commonest first (by use in Tatoeba). They aren't saved by default unless the word has no others, but can be chosen. Words that only existed on the other side become searchable ("get up early" → *madrugar*): 117,736 English entries (was 68,791) and 150,293 Spanish (was 118,338).
+   - Still left out: English definitions without a Spanish translation anywhere.
    - **Files are split by folded prefix**: 2 letters, lengthened up to 4 for any file over 350 KB (characters outside a–z, and padding for short words, become `_`). `meta.json` lists the files per language; the app picks the longest listed prefix of the folded query. File: `{e: {fold: [entries]}, f: {fold: [rows]}}`.
 3. `data/build_tatoeba.py` (about 20 s, after the Wiktionary build): pairs Spanish and English sentences (274,864 pairs with a known author on both sides), and uses the Wiktionary forms index to find each word's base form. It keeps up to 4 sentences of 12–90 characters per base word and direction, preferring sentences where the match isn't ambiguous ("fue" is both ir and ser) and lengths near 40. Stored as `[text, translation, author, translationAuthor, id, translationId]` in `public/data/tatoeba/<lang>/<shard>.json`, **using the Wiktionary file names** so the app has one resolver.
 4. **Rebuilt monthly by a GitHub Action**, with the output cached by month, so large data never goes into git.
@@ -213,7 +215,7 @@ Stage 3, built:
 - **Offline:** the service worker (vite-plugin-pwa) stores the app itself. Dictionary files are stored by `src/lib/sources/offline.ts`: each one used, or all of them with the button on the Words tab. Each data build has its own cache, because files of two builds don't fit together. A downloaded dictionary is used until the user updates it, and the app says when there is a newer one.
 - A new version of the app takes over once it has been closed, never in the middle of a review.
 - Live site checked 2027-01-02. The whole-dictionary download takes about a minute and a half. The first attempt stopped on a single failed request, so each file is now tried up to four times.
-- Tests: 61 in `npm test`; `scripts/smoke.mjs` also covers reviewing offline, the whole-dictionary download and a word saved by stage 2. On the emulator, all APK checks pass, including updating over the stage 2 APK with saved words.
+- Tests: 63 in `npm test`; `scripts/smoke.mjs` also covers reviewing offline, the whole-dictionary download and a word saved by stage 2. On the emulator, all APK checks pass, including updating over the stage 2 APK with saved words.
 
 Next:
 1. Owner confirms the stage 3 tests (test APK `stage3-test-1`, or the live site).
@@ -227,4 +229,4 @@ Next:
 - Custom domain: not requested. Using the default `github.io` address.
 - Form labels ("plural of ~") are English only. Translating the most common templates for the Spanish interface belongs in stage 6.
 - Tatoeba examples are matched by word, not meaning, so a few may sit under the wrong one and many meanings have none. Sorting them with a language model at build time is a possible later step.
-- Long entries (for example "ir", 10 senses) make a long page. Consider collapsing senses after the first few.
+- Done 2027-01-02: long entries show 8 meanings and a button for the rest.

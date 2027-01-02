@@ -23,7 +23,7 @@ const files: Record<string, unknown> = {
   },
   'wiktionary/es/ca.json': {
     e: {
-      casa: [{ w: 'casa', p: 'noun', gen: 'f', s: [{ g: 'house' }] }],
+      casa: [{ w: 'casa', p: 'noun', gen: 'f', s: [{ g: 'house' }, { g: 'place (home)', r: 1 }] }],
       casar: [{ w: 'casar', p: 'verb', s: [{ g: 'to marry', t: ['transitive'] }] }],
       cara: [{ w: 'cara', p: 'noun', gen: 'f', s: [{ g: 'face' }] }, { w: 'cara', p: 'noun', gen: 'f', s: [{ g: 'side' }] }],
       casas: [{ w: 'Casas', p: 'name', s: [{ g: 'a surname' }] }],
@@ -54,6 +54,10 @@ const lookup = createLookup(load)
 const words = async (q: string, d: 'es-en' | 'en-es' = 'es-en') => (await lookup(q, d)).map((r) => `${r.word} ${r.pos}`)
 
 describe('lookup', () => {
+  it('marks meanings found through the other half of the dictionary', async () => {
+    expect((await lookup('casa', 'es-en'))[0].senses.map((s) => s.linked)).toEqual([false, true])
+  })
+
   it('finds a word typed without accents', async () => {
     expect(await words('arbol')).toEqual(['árbol noun'])
   })
